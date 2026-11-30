@@ -1,0 +1,16 @@
+{
+  "version": "stock-abcd/1.1-display",
+  "mode": "REPORT_ONLY",
+  "files": {
+    "stock_debate.py": "661c8e3db710aae0d24893196644d14d48248e7b06e5555d078abecfeeb3f1ca",
+    "stock_debate_data.py": "4d1ca7901891bda7a2291c07003d32b215444f63f91ff536424f276b33f1aa67",
+    "stock_debate_model.py": "b29057d15d3bb96af9bead810bec0c57639788a78f380a81815a47a92bb7d423",
+    "stock_debate_polymarket.py": "f649af422bd9a90d33898f05cadb059d20509a74dd4c1710cc14708eee716a31",
+    "stock_debate_witnesses.py": "aa4d196ed1f04dedfdebd4b000d3ac3ae9abae1688f27e2a091535e809f1ff69",
+    "shadow_daily_scheduler.py": "797bfac777378b722504fce1d269ae1eb56db17a18bdb7a1e8b1f52f26e41e37",
+    "shadow_evaluation.py": "8649e4e3506b6e4fef5233f700d968253f94ed277d299846c814b01e005ad20e",
+    "tests/test_stock_debate.py": "5d6af442bb4c84fb2b7cdf7f78bf4bcc2b945f6de31211201ee37f4686dcb3ba",
+    "stock_debate_display.py": "e691ce640f5fecd8dfe46edeb1e27d3e6da3be9e7db729f8fa5b55aec009b0d7",
+    "tests/test_stock_debate_display.py": "6a18f477615ae5be381326d4e6a1ffa3693afdb58184b75d10f22f8aa371c024"
+  }
+}

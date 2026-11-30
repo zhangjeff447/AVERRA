@@ -1,0 +1,14 @@
+.env
+.env.*
+*.credentials*
+.credentials.json
+mcp.toml
+runtime.json
+state/
+data/
+logs/
+*.sqlite
+*.db
+*.log
+__pycache__/
+.venv/

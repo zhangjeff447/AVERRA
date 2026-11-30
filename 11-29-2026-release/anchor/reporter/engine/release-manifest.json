@@ -1,0 +1,42 @@
+{
+  "version": "ETF Dual-Agent v3.2.1 Intraday Shadow Candidate",
+  "frozen_at": "2026-10-19T23:15:14.123672+00:00",
+  "files": {
+    "config/README.md": "c61b2dda83a82772ddf333877cdc042568df1874c1237a14abe89f0d52fa6272",
+    "frozen-manifest.json": "28f8593fbbf79aba23a1345eb588a5c24293c54e3ab490003734014b8711541a",
+    "install.py": "35352bc4303dbc50e1b3b685e5c50c253e46f4799c7e755631e97200d475dffb",
+    "protocol.json": "1a01477f06aa830ca90858d9e7a71cfc45a0a0a5c083162c0fd86852c8e6da39",
+    "runtime/acceptance.py": "86be5a81e1bb47f22fb00cb454f6a2819f1b6ef152218be7172bf6d7777c006d",
+    "runtime/b_data.py": "4bdb4d21050549f5007c57bf7f9df36868eacb4b600dcc2c78500bf16f49a620",
+    "runtime/common.py": "716e4bbf49e51cb971da66ba7c90e73e3f034c897e1c9d75a2bdbc3fd34f2f30",
+    "runtime/daily_market.py": "5054498e1f6a58a9eb460d55076683de12277ab3d876fd0c85c18336523baa74",
+    "runtime/feeds.py": "cb24f0609ddd7908a3aef04a8ed97080707480d97d53bcd94fb775234f1d0e55",
+    "runtime/intraday_accounts.py": "ae0ed156883a14ebcc6c97dbb96ed65c2053888d3b58876e764c1f8f06d54e5c",
+    "runtime/intraday_analysis.py": "4a47c7bda8ff45367e86a7a96174817630eb9a92b5354c82d5a0396e04e14115",
+    "runtime/intraday_store.py": "c696635123c1ec605c65da821dd7115c632c0a29efd330cbe9b87db56fc72cf5",
+    "runtime/paper.py": "7c6741bf7ffff926e823a73874b2f0e464a365e4971b4018b108c5020e01cb17",
+    "runtime/quality.py": "f85361fef2d018f3e4fdb2315978bdac4e51d3432ef131e87f18b172137aad16",
+    "runtime/quotes.py": "973553ba6532b481d2f9e06b6601900e5fbb56d6efa224c4b7c0c5e4de58cf33",
+    "runtime/report.py": "ba474cb6049b6fce4bf7cdd40eacc7e7be8f52d3a040a73b3752c15ec1b3a428",
+    "runtime/run.py": "7628010a9e4c662f5a078d70dbdd0e33a1211baa78150513df0d536c92abc648",
+    "runtime/worker.py": "98180928b58f1895cfa59c061a8ffe1496db9a18dc09e9ab130d8958bd8c03e7",
+    "tests/conftest.py": "5a7be478c1a8b59b7b9dcf94b3c46523acd9c0b36f35708b2cc30171f997d391",
+    "tests/helpers.py": "169b185fc97fe4881fdd8f762c9d151ae6abc8f1594a05f8ea01b08e19e0c8c0",
+    "tests/test_accounts.py": "4e0ff8e8c8d2e989054d98038a46c4f06d1006455a2fb1a5c0f7816e3f2f29dc",
+    "tests/test_analysis_store.py": "9a8ebab5d44b69c5115afe3cce5e86c8b89945e9bf0a058f17847151b2ee9ae4",
+    "tests/test_quotes.py": "29c59edf575488f9a4ff61b925dd72c415a0ad4c3c4d201974526e58682d3474",
+    "tests/test_runtime.py": "765e2fb85798110be5654572cf61a9f6e38078ac820d19732b66f97a3ffbb54d",
+    "runtime/acquisition.py": "57b0012d8ab9e14668b114e13c7e769c0cb9448f3939472796ea4cfc5a1feefa",
+    "runtime/read_only_probe.py": "e0ffad98946051883f7a2a169af295bc58d84e2d5c8c9241bd7ec8877a998d27",
+    "tests/test_acquisition.py": "e1f85181a7c945db8d0aff8b591679b248575769dc19f152e5735dc721e2b267",
+    "tests/test_probe_gates.py": "ec25a518de0542cd59212c886d07fb786e55ce5b397926fd374da1ac524c22e6",
+    "runtime/component_assessment.py": "589fa4250cf335db5ffa669fa45223aa16183e58dd540e565370f7ecde66bb7b"
+  },
+  "python": "3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)]",
+  "dependencies": {
+    "numpy": "2.5.4",
+    "pandas": "3.0.6",
+    "exchange-calendars": "4.13.2"
+  },
+  "parent_release_hash": "13c50ac1b420e4abf23375b789507a4fe19b45956e6d2f6704802ab310a8099f"
+}

@@ -1,0 +1,145 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "findings",
+    "summary",
+    "news_assessment",
+    "holdings_assessment"
+  ],
+  "properties": {
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claim_id",
+          "verdict",
+          "favored_role",
+          "evidence_ids",
+          "reason",
+          "remaining_uncertainty"
+        ],
+        "properties": {
+          "claim_id": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "SUPPORTED",
+              "REFUTED",
+              "UNRESOLVED"
+            ]
+          },
+          "favored_role": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B",
+              "NEITHER"
+            ]
+          },
+          "evidence_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reason": {
+            "type": "string"
+          },
+          "remaining_uncertainty": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "string"
+    },
+    "news_assessment": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "symbol",
+          "view",
+          "reason",
+          "evidence_ids"
+        ],
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "enum": [
+              "QQQ",
+              "SMH"
+            ]
+          },
+          "view": {
+            "type": "string",
+            "enum": [
+              "RISK_UP",
+              "RISK_DOWN",
+              "MIXED",
+              "NO_CHANGE",
+              "INSUFFICIENT"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "evidence_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "holdings_assessment": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "symbol",
+          "view",
+          "reason",
+          "evidence_ids"
+        ],
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "enum": [
+              "QQQ",
+              "SMH"
+            ]
+          },
+          "view": {
+            "type": "string",
+            "enum": [
+              "RISK_UP",
+              "RISK_DOWN",
+              "MIXED",
+              "NO_CHANGE",
+              "INSUFFICIENT"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "evidence_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

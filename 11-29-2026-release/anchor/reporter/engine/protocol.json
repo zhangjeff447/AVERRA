@@ -1,0 +1,66 @@
+{
+  "version": "ETF-DUAL-v3.2.1-INTRADAY-CANDIDATE",
+  "strategy": "byte-identical frozen v2; no parameter optimization",
+  "slots_et": [
+    "10:05",
+    "12:30",
+    "15:30"
+  ],
+  "window_seconds": 300,
+  "close_et": "16:20",
+  "starting_capital": 10000,
+  "monthly_contribution": 300,
+  "funding_rule": "09:30ET first exchange session of each month; initial funding first authorized forward session; equal across all models",
+  "fixed_dca": {
+    "SMH": 0.6,
+    "QQQ": 0.1,
+    "TQQQ": 0.3
+  },
+  "risk_dca": "current sealed risk budget, same-session cash; no realized-volatility equality claim",
+  "fee_bps": 2,
+  "slippage_bps": 3,
+  "tax_rates": {
+    "short_term": 0.3,
+    "long_term": 0.15,
+    "dividend": 0.3
+  },
+  "dividend_pay_lag_sessions": 10,
+  "quote_feed": "iex",
+  "quote_scope": "Alpaca authenticated real-time IEX quotes and trades; single-venue reference, not consolidated NBBO or a guarantee of executable broker fills; all four models same feed",
+  "quote_max_age_seconds": 60,
+  "quote_trade_skew_seconds": 10,
+  "quote_rule": "HTTPS GET explicitly feed=iex,currency=USD; request and quote/trade timestamps after all signal seals; positive noncrossed bid/ask with nonzero sizes; regular session; immutable raw receipt; no fallback",
+  "execution": "post-seal observation of bid/ask with fixed adverse3bp slippage; one price package shared across models; no historical fill reconstruction",
+  "fixed_dca_execution": "funding wallet at first qualified intraday slot; no repeated contribution or full-budget reapplication",
+  "risk_overlay": "all models frozen controller; SMH/QQQ buy-only, no margin; TQQQ existing caps and settlement; current pure strategy plus common safety overlay",
+  "budget": {
+    "daily_GET_attempts": 32,
+    "alpaca_daily_attempts": 12,
+    "daily_B_refreshes": 1,
+    "wall_seconds": 90,
+    "cpu_seconds": 40,
+    "cpu_hard_seconds": 45,
+    "rss_bytes": 402653184,
+    "compute_threads": 1,
+    "llm_calls": 0
+  },
+  "prospective_start": "set to next full trading session only after first-stage acceptance; no authorization presently",
+  "limits": [
+    "No intraday replay from revised bars",
+    "No fake daily close from partial prices",
+    "Tax assumptions illustrative; no wash sale or personal-tax verification",
+    "Single-venue IEX simulation does not reproduce consolidated live fills",
+    "Corporate actions or missing required forward observations persistently hold for review"
+  ],
+  "quote_acquisition": {
+    "max_requests_per_window": 4,
+    "max_wait_seconds": 45,
+    "trade_probe_offsets_seconds": [
+      10,
+      25,
+      40
+    ],
+    "quote_after_eligible_trades": true,
+    "fallback": "none"
+  }
+}

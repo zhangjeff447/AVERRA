@@ -1,0 +1,706 @@
+{
+  "selected": [
+    {
+      "adv20": 35194192286.496994,
+      "cik": "0001318605",
+      "figi": "BBG001SQKGD7",
+      "known_through": "2025-12-31",
+      "symbol": "TSLA"
+    },
+    {
+      "adv20": 29601045487.0265,
+      "cik": "0001045810",
+      "figi": "BBG001S5TZJ6",
+      "known_through": "2025-12-31",
+      "symbol": "NVDA"
+    },
+    {
+      "adv20": 14899518077.573002,
+      "cik": "0001730168",
+      "figi": "BBG00KHY5SY8",
+      "known_through": "2025-12-31",
+      "symbol": "AVGO"
+    },
+    {
+      "adv20": 11352199440.8585,
+      "cik": "0000320193",
+      "figi": "BBG001S5N8V8",
+      "known_through": "2025-12-31",
+      "symbol": "AAPL"
+    },
+    {
+      "adv20": 10933297889.6545,
+      "cik": "0000789019",
+      "figi": "BBG001S5TD05",
+      "known_through": "2025-12-31",
+      "symbol": "MSFT"
+    },
+    {
+      "adv20": 10223425230.189,
+      "cik": "0001326801",
+      "figi": "BBG001SQCQC5",
+      "known_through": "2025-12-31",
+      "symbol": "META"
+    },
+    {
+      "adv20": 9364755029.41,
+      "cik": "0001652044",
+      "figi": "BBG009S39JY5",
+      "known_through": "2025-12-31",
+      "symbol": "GOOGL"
+    },
+    {
+      "adv20": 7970789592.05,
+      "cik": "0001018724",
+      "figi": "BBG001S5PQL7",
+      "known_through": "2025-12-31",
+      "symbol": "AMZN"
+    },
+    {
+      "adv20": 6971398975.2155,
+      "cik": "0000723125",
+      "figi": "BBG001S6P675",
+      "known_through": "2025-12-31",
+      "symbol": "MU"
+    },
+    {
+      "adv20": 6500096763.9515,
+      "cik": "0001341439",
+      "figi": "BBG001S5SJG6",
+      "known_through": "2025-12-31",
+      "symbol": "ORCL"
+    },
+    {
+      "adv20": 6447693088.4385,
+      "cik": "0001321655",
+      "figi": "BBG001T53796",
+      "known_through": "2025-12-31",
+      "symbol": "PLTR"
+    },
+    {
+      "adv20": 6074715381.624,
+      "cik": "0001652044",
+      "figi": "BBG009S3NB21",
+      "known_through": "2025-12-31",
+      "symbol": "GOOG"
+    },
+    {
+      "adv20": 5635894266.556,
+      "cik": "0000002488",
+      "figi": "BBG001S5NN36",
+      "known_through": "2025-12-31",
+      "symbol": "AMD"
+    },
+    {
+      "adv20": 4677443172.312,
+      "cik": "0001065280",
+      "figi": "BBG001SF6L46",
+      "known_through": "2025-12-31",
+      "symbol": "NFLX"
+    },
+    {
+      "adv20": 3108368473.0395,
+      "cik": "0001050446",
+      "figi": "BBG001SC7PX1",
+      "known_through": "2025-12-31",
+      "symbol": "MSTR"
+    },
+    {
+      "adv20": 3107696080.966,
+      "cik": "0000019617",
+      "figi": "BBG001S8CRC3",
+      "known_through": "2025-12-31",
+      "symbol": "JPM"
+    },
+    {
+      "adv20": 3097133559.1035,
+      "cik": "0000059478",
+      "figi": "BBG001S5STL8",
+      "known_through": "2025-12-31",
+      "symbol": "LLY"
+    },
+    {
+      "adv20": 2745862225.4259996,
+      "cik": "0001783879",
+      "figi": "BBG008NMBXP6",
+      "known_through": "2025-12-31",
+      "symbol": "HOOD"
+    },
+    {
+      "adv20": 2678364362.7935,
+      "cik": "0000050863",
+      "figi": "BBG001S5SF65",
+      "known_through": "2025-12-31",
+      "symbol": "INTC"
+    },
+    {
+      "adv20": 2590341932.5845003,
+      "cik": "0000909832",
+      "figi": "BBG001S9KRQ7",
+      "known_through": "2025-12-31",
+      "symbol": "COST"
+    },
+    {
+      "adv20": 2426195024.138,
+      "cik": "0001690820",
+      "figi": "BBG00GCTWF71",
+      "known_through": "2025-12-31",
+      "symbol": "CVNA"
+    },
+    {
+      "adv20": 2328374657.8995,
+      "cik": "0001996810",
+      "figi": "BBG013G17W77",
+      "known_through": "2025-12-31",
+      "symbol": "GEV"
+    },
+    {
+      "adv20": 2325824944.512,
+      "cik": "0001751008",
+      "figi": "BBG006HFPX86",
+      "known_through": "2025-12-31",
+      "symbol": "APP"
+    },
+    {
+      "adv20": 2323422394.766,
+      "cik": "0000104169",
+      "figi": "BBG001S5XH92",
+      "known_through": "2025-12-31",
+      "symbol": "WMT"
+    },
+    {
+      "adv20": 2255473633.211,
+      "cik": "0001769628",
+      "figi": "BBG011ZTRJ49",
+      "known_through": "2025-12-31",
+      "symbol": "CRWV"
+    },
+    {
+      "adv20": 2212349796.663,
+      "cik": "0001067983",
+      "figi": "BBG001S90346",
+      "known_through": "2025-12-31",
+      "symbol": "BRK.B"
+    },
+    {
+      "adv20": 2148957633.344,
+      "cik": "0001108524",
+      "figi": "BBG001SDLP09",
+      "known_through": "2025-12-31",
+      "symbol": "CRM"
+    },
+    {
+      "adv20": 2129557165.332,
+      "cik": "0001403161",
+      "figi": "BBG001SRCFY3",
+      "known_through": "2025-12-31",
+      "symbol": "V"
+    },
+    {
+      "adv20": 2016000145.2965,
+      "cik": "0000731766",
+      "figi": "BBG001S6WCJ1",
+      "known_through": "2025-12-31",
+      "symbol": "UNH"
+    },
+    {
+      "adv20": 1976323870.9299998,
+      "cik": "0000070858",
+      "figi": "BBG001S5P0Y0",
+      "known_through": "2025-12-31",
+      "symbol": "BAC"
+    },
+    {
+      "adv20": 1879148980.7189999,
+      "cik": "0001679788",
+      "figi": "BBG00ZGF7799",
+      "known_through": "2025-12-31",
+      "symbol": "COIN"
+    },
+    {
+      "adv20": 1872294776.7415001,
+      "cik": "0000034088",
+      "figi": "BBG001S69V32",
+      "known_through": "2025-12-31",
+      "symbol": "XOM"
+    },
+    {
+      "adv20": 1861065044.9975,
+      "cik": "0001437107",
+      "figi": "BBG011386VG3",
+      "known_through": "2025-12-31",
+      "symbol": "WBD"
+    },
+    {
+      "adv20": 1801098064.834,
+      "cik": "0000886982",
+      "figi": "BBG001SC07Z6",
+      "known_through": "2025-12-31",
+      "symbol": "GS"
+    },
+    {
+      "adv20": 1745777209.21875,
+      "cik": "0001819994",
+      "figi": "BBG01V7JN489",
+      "known_through": "2025-12-31",
+      "symbol": "RKLB"
+    },
+    {
+      "adv20": 1741776292.0314999,
+      "cik": "0002023554",
+      "figi": "BBG01R388JK6",
+      "known_through": "2025-12-31",
+      "symbol": "SNDK"
+    },
+    {
+      "adv20": 1684007703.7365,
+      "cik": "0000707549",
+      "figi": "BBG001S5SW40",
+      "known_through": "2025-12-31",
+      "symbol": "LRCX"
+    },
+    {
+      "adv20": 1649324149.174,
+      "cik": "0000200406",
+      "figi": "BBG001S5SHQ9",
+      "known_through": "2025-12-31",
+      "symbol": "JNJ"
+    },
+    {
+      "adv20": 1622910163.8005,
+      "cik": "0000831001",
+      "figi": "BBG001S72ZG4",
+      "known_through": "2025-12-31",
+      "symbol": "C"
+    },
+    {
+      "adv20": 1609647640.817,
+      "cik": "0000354950",
+      "figi": "BBG001S5RTW7",
+      "known_through": "2025-12-31",
+      "symbol": "HD"
+    },
+    {
+      "adv20": 1609523893.355,
+      "cik": "0001835632",
+      "figi": "BBG00ZXBJ162",
+      "known_through": "2025-12-31",
+      "symbol": "MRVL"
+    },
+    {
+      "adv20": 1603110194.7195,
+      "cik": "0000006951",
+      "figi": "BBG001S5NMM7",
+      "known_through": "2025-12-31",
+      "symbol": "AMAT"
+    },
+    {
+      "adv20": 1571555740.9875,
+      "cik": "0001543151",
+      "figi": "BBG002B04MW4",
+      "known_through": "2025-12-31",
+      "symbol": "UBER"
+    },
+    {
+      "adv20": 1567813944.7684999,
+      "cik": "0000012927",
+      "figi": "BBG001S5P0V3",
+      "known_through": "2025-12-31",
+      "symbol": "BA"
+    },
+    {
+      "adv20": 1556366532.5540001,
+      "cik": "0001373715",
+      "figi": "BBG001T4JFC0",
+      "known_through": "2025-12-31",
+      "symbol": "NOW"
+    },
+    {
+      "adv20": 1546799051.0335,
+      "cik": "0000858877",
+      "figi": "BBG001S6HC62",
+      "known_through": "2025-12-31",
+      "symbol": "CSCO"
+    },
+    {
+      "adv20": 1519397217.748,
+      "cik": "0000796343",
+      "figi": "BBG001S5NCQ5",
+      "known_through": "2025-12-31",
+      "symbol": "ADBE"
+    },
+    {
+      "adv20": 1503015336.18,
+      "cik": "0000080424",
+      "figi": "BBG001S5V4L9",
+      "known_through": "2025-12-31",
+      "symbol": "PG"
+    },
+    {
+      "adv20": 1501411429.8200002,
+      "cik": "0000320187",
+      "figi": "BBG001S6NTK2",
+      "known_through": "2025-12-31",
+      "symbol": "NKE"
+    },
+    {
+      "adv20": 1472404665.2785,
+      "cik": "0001829311",
+      "figi": "BBG001SBD1J5",
+      "known_through": "2025-12-31",
+      "symbol": "BMNR"
+    },
+    {
+      "adv20": 1452567992.2545,
+      "cik": "0000018230",
+      "figi": "BBG001S5PJ06",
+      "known_through": "2025-12-31",
+      "symbol": "CAT"
+    },
+    {
+      "adv20": 1447067907.1215,
+      "cik": "0001141391",
+      "figi": "BBG001SKNNS6",
+      "known_through": "2025-12-31",
+      "symbol": "MA"
+    },
+    {
+      "adv20": 1430019968.6205,
+      "cik": "0000310158",
+      "figi": "BBG001S5TC52",
+      "known_through": "2025-12-31",
+      "symbol": "MRK"
+    },
+    {
+      "adv20": 1384346560.619,
+      "cik": "0000040545",
+      "figi": "BBG001S5PVD5",
+      "known_through": "2025-12-31",
+      "symbol": "GE"
+    },
+    {
+      "adv20": 1382116737.611,
+      "cik": "0001640147",
+      "figi": "BBG007DHGNK2",
+      "known_through": "2025-12-31",
+      "symbol": "SNOW"
+    },
+    {
+      "adv20": 1306833192.4945,
+      "cik": "0001818874",
+      "figi": "BBG00YB1ZF08",
+      "known_through": "2025-12-31",
+      "symbol": "SOFI"
+    },
+    {
+      "adv20": 1301859770.5665002,
+      "cik": "0000804328",
+      "figi": "BBG001S6VS70",
+      "known_through": "2025-12-31",
+      "symbol": "QCOM"
+    },
+    {
+      "adv20": 1299226096.6075,
+      "cik": "0000106040",
+      "figi": "BBG001S5XD28",
+      "known_through": "2025-12-31",
+      "symbol": "WDC"
+    },
+    {
+      "adv20": 1229371630.685,
+      "cik": "0001633978",
+      "figi": "BBG0073F9RS8",
+      "known_through": "2025-12-31",
+      "symbol": "LITE"
+    },
+    {
+      "adv20": 1220650308.291,
+      "cik": "0000093410",
+      "figi": "BBG001S67ZC5",
+      "known_through": "2025-12-31",
+      "symbol": "CVX"
+    },
+    {
+      "adv20": 1211454529.0215,
+      "cik": "0000072971",
+      "figi": "BBG001S5XF23",
+      "known_through": "2025-12-31",
+      "symbol": "WFC"
+    },
+    {
+      "adv20": 1197965028.105,
+      "cik": "0000078003",
+      "figi": "BBG001S5V466",
+      "known_through": "2025-12-31",
+      "symbol": "PFE"
+    },
+    {
+      "adv20": 1193680615.0165,
+      "cik": "0001744489",
+      "figi": "BBG001S5QHF3",
+      "known_through": "2025-12-31",
+      "symbol": "DIS"
+    },
+    {
+      "adv20": 1192172943.685,
+      "cik": "0001780312",
+      "figi": "BBG00Q402TS1",
+      "known_through": "2025-12-31",
+      "symbol": "ASTS"
+    },
+    {
+      "adv20": 1181182043.1405,
+      "cik": "0001397187",
+      "figi": "BBG001STBM75",
+      "known_through": "2025-12-31",
+      "symbol": "LULU"
+    },
+    {
+      "adv20": 1168956562.0540001,
+      "cik": "0001075531",
+      "figi": "BBG001S89N72",
+      "known_through": "2025-12-31",
+      "symbol": "BKNG"
+    },
+    {
+      "adv20": 1157415357.83,
+      "cik": "0000077476",
+      "figi": "BBG001S695T1",
+      "known_through": "2025-12-31",
+      "symbol": "PEP"
+    },
+    {
+      "adv20": 1150877245.536,
+      "cik": "0001551152",
+      "figi": "BBG0025Y4RZ3",
+      "known_through": "2025-12-31",
+      "symbol": "ABBV"
+    },
+    {
+      "adv20": 1143156656.15025,
+      "cik": "0000896878",
+      "figi": "BBG001S6TWR2",
+      "known_through": "2025-12-31",
+      "symbol": "INTU"
+    },
+    {
+      "adv20": 1115598300.204,
+      "cik": "0001166691",
+      "figi": "BBG001S5PXL2",
+      "known_through": "2025-12-31",
+      "symbol": "CMCSA"
+    },
+    {
+      "adv20": 1113943978.7275,
+      "cik": "0000097476",
+      "figi": "BBG001S5WYZ7",
+      "known_through": "2025-12-31",
+      "symbol": "TXN"
+    },
+    {
+      "adv20": 1108168501.7995,
+      "cik": "0001535527",
+      "figi": "BBG00BLYKRZ7",
+      "known_through": "2025-12-31",
+      "symbol": "CRWD"
+    },
+    {
+      "adv20": 1095072167.733,
+      "cik": "0000021344",
+      "figi": "BBG001S5SMQ8",
+      "known_through": "2025-12-31",
+      "symbol": "KO"
+    },
+    {
+      "adv20": 1081798673.809,
+      "cik": "0000051143",
+      "figi": "BBG001S5S399",
+      "known_through": "2025-12-31",
+      "symbol": "IBM"
+    },
+    {
+      "adv20": 1068042109.5705,
+      "cik": "0001674101",
+      "figi": "BBG00L2B8LM7",
+      "known_through": "2025-12-31",
+      "symbol": "VRT"
+    },
+    {
+      "adv20": 1044148202.0600001,
+      "cik": "0001664703",
+      "figi": "BBG001T53509",
+      "known_through": "2025-12-31",
+      "symbol": "BE"
+    },
+    {
+      "adv20": 1037584876.6555,
+      "cik": "0001283699",
+      "figi": "BBG001SKR9Y6",
+      "known_through": "2025-12-31",
+      "symbol": "TMUS"
+    },
+    {
+      "adv20": 1023535143.958,
+      "cik": "0000063908",
+      "figi": "BBG001S5T110",
+      "known_through": "2025-12-31",
+      "symbol": "MCD"
+    },
+    {
+      "adv20": 988219745.956,
+      "cik": "0000319201",
+      "figi": "BBG001S5SLM4",
+      "known_through": "2025-12-31",
+      "symbol": "KLAC"
+    },
+    {
+      "adv20": 980881537.833,
+      "cik": "0001327567",
+      "figi": "BBG001T9NWN5",
+      "known_through": "2025-12-31",
+      "symbol": "PANW"
+    },
+    {
+      "adv20": 971302228.043,
+      "cik": "0000318154",
+      "figi": "BBG001S5NNL6",
+      "known_through": "2025-12-31",
+      "symbol": "AMGN"
+    },
+    {
+      "adv20": 964236151.769,
+      "cik": "0000732712",
+      "figi": "BBG001S67QY1",
+      "known_through": "2025-12-31",
+      "symbol": "VZ"
+    },
+    {
+      "adv20": 962985800.3965,
+      "cik": "0001792789",
+      "figi": "BBG005D7QCK1",
+      "known_through": "2025-12-31",
+      "symbol": "DASH"
+    },
+    {
+      "adv20": 960237549.4785,
+      "cik": "0000883241",
+      "figi": "BBG001S5VTR8",
+      "known_through": "2025-12-31",
+      "symbol": "SNPS"
+    },
+    {
+      "adv20": 956843910.717,
+      "cik": "0000820313",
+      "figi": "BBG001S5NSK6",
+      "known_through": "2025-12-31",
+      "symbol": "APH"
+    },
+    {
+      "adv20": 953062700.2594999,
+      "cik": "0001099590",
+      "figi": "BBG001SM32G3",
+      "known_through": "2025-12-31",
+      "symbol": "MELI"
+    },
+    {
+      "adv20": 951977492.235,
+      "cik": "0001907982",
+      "figi": "BBG0192379X7",
+      "known_through": "2025-12-31",
+      "symbol": "QBTS"
+    },
+    {
+      "adv20": 941250870.677,
+      "cik": "0001633917",
+      "figi": "BBG0077VNXW5",
+      "known_through": "2025-12-31",
+      "symbol": "PYPL"
+    },
+    {
+      "adv20": 939668209.857,
+      "cik": "0001594805",
+      "figi": "BBG004DW5NC7",
+      "known_through": "2025-12-31",
+      "symbol": "SHOP"
+    },
+    {
+      "adv20": 937292732.7645,
+      "cik": "0001876042",
+      "figi": "BBG01T61V3Q7",
+      "known_through": "2025-12-31",
+      "symbol": "CRCL"
+    },
+    {
+      "adv20": 935470348.617,
+      "cik": "0000004962",
+      "figi": "BBG001S5P034",
+      "known_through": "2025-12-31",
+      "symbol": "AXP"
+    },
+    {
+      "adv20": 933282635.4764999,
+      "cik": "0001413329",
+      "figi": "BBG001STP9N1",
+      "known_through": "2025-12-31",
+      "symbol": "PM"
+    },
+    {
+      "adv20": 931135031.9539999,
+      "cik": "0001838359",
+      "figi": "BBG00Z911SZ9",
+      "known_through": "2025-12-31",
+      "symbol": "RGTI"
+    },
+    {
+      "adv20": 923561929.0379999,
+      "cik": "0000006281",
+      "figi": "BBG001S5ND38",
+      "known_through": "2025-12-31",
+      "symbol": "ADI"
+    },
+    {
+      "adv20": 922462948.8840001,
+      "cik": "0000895421",
+      "figi": "BBG001S9V5Z3",
+      "known_through": "2025-12-31",
+      "symbol": "MS"
+    },
+    {
+      "adv20": 918262246.0584999,
+      "cik": "0001824920",
+      "figi": "BBG00XZP0LC3",
+      "known_through": "2025-12-31",
+      "symbol": "IONQ"
+    },
+    {
+      "adv20": 910597299.5375,
+      "cik": "0001176948",
+      "figi": "BBG0068KVVC7",
+      "known_through": "2025-12-31",
+      "symbol": "ARES"
+    },
+    {
+      "adv20": 902902151.617,
+      "cik": "0000885725",
+      "figi": "BBG001S63L94",
+      "known_through": "2025-12-31",
+      "symbol": "BSX"
+    },
+    {
+      "adv20": 900116026.9295,
+      "cik": "0001713445",
+      "figi": "BBG015RGX648",
+      "known_through": "2025-12-31",
+      "symbol": "RDDT"
+    },
+    {
+      "adv20": 886231183.272,
+      "cik": "0001874178",
+      "figi": "BBG00741Y1P0",
+      "known_through": "2025-12-31",
+      "symbol": "RIVN"
+    }
+  ],
+  "selection_cutoff": "2025-12-31",
+  "year": "2026"
+}

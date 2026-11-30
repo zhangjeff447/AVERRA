@@ -1,0 +1,59 @@
+{
+  "analysts": [
+    {
+      "role": "A",
+      "payload": {
+        "claims": [
+          {
+            "id": "claim",
+            "assessment": "SUPPORT",
+            "evidence_ids": [
+              "1"
+            ],
+            "limitations": [
+              "synthetic"
+            ]
+          }
+        ]
+      },
+      "seal_sha256": "1627f5d8af722684e77eb0a52a5fbb82008a75d5bd197d73d52ab02367813558"
+    },
+    {
+      "role": "B",
+      "payload": {
+        "claims": [
+          {
+            "id": "claim",
+            "assessment": "SUPPORT",
+            "evidence_ids": [
+              "2"
+            ],
+            "limitations": [
+              "synthetic"
+            ]
+          }
+        ]
+      },
+      "seal_sha256": "4a8b54a16619203deba857031f05f18efd6f00a3f0e0386704c4d7c6bcfdc0ba"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "1",
+      "upstream_id": "origin1",
+      "content_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "source_url": "https://example.org/1",
+      "as_of": "2026-10-23",
+      "methodology": "fixture"
+    },
+    {
+      "id": "2",
+      "upstream_id": "origin2",
+      "content_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "source_url": "https://example.org/2",
+      "as_of": "2026-10-23",
+      "methodology": "fixture"
+    }
+  ],
+  "notice": "SYNTHETIC FIXTURE; NOT REAL AGENT OUTPUT OR INVESTMENT EVIDENCE"
+}

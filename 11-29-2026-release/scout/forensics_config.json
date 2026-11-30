@@ -1,0 +1,11 @@
+{
+  "version": "RESEARCH_ONLY_V1",
+  "pre_rally_calendar_months": 2,
+  "rally_search_calendar_months": 6,
+  "rally_horizon_sessions": 20,
+  "minimum_rally_return_pct": 20,
+  "breakout_lookback_sessions": 20,
+  "volume_confirmation_rvol": 1.5,
+  "warmup_bars": 252,
+  "max_tickers_per_report": 10
+}

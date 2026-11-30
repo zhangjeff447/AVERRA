@@ -1,0 +1,81 @@
+{
+  "created_at": "2026-10-19T19:15:49.312143+00:00",
+  "source": "<PROJECT_ROOT>/work/etf-dual-optimization-20261019/candidate/agent",
+  "files": {
+    "etf/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "etf/cycle.py": "f47318c830eda3142c64bd0b3e47ca0c76a27acb0554827387ec6d97b355f614",
+    "etf/policy.json": "ea8dfcdf8af84dcd683eca85a91cb2f98755a2eecd1d0d5a1959f9929ab1e01d",
+    "etf/reference_planner.py": "7d9b028ddae2a4a373fb9d4bc716c6555a08897172d6b7939d0e0f31bd1748ba",
+    "etf/calendar.py": "09a87f7aa93b160120ce28adeea87528279422e05eb31e268f6da98e5c35ac77",
+    "etf/history.py": "7c849a244589db7c05bd74ba859daf134d6c53d39cd407992530727eb9a9d4ee",
+    "etf/dual/__init__.py": "8eff7f55988697cb0bc5aa9ac0c58dec5065e7e57b211a3bf84b7e6490f7b724",
+    "etf/dual/agent_a.py": "ca6bc85718336c6704f018027b5fdb6bcea6ada236e3464f4f807132eae24c02",
+    "etf/dual/agent_b.py": "af764ea04d9117d4cf8ab285a4456cc2d35bc3f70d5d2b2a9f600a8a89575e8a",
+    "etf/dual/fundamentals.py": "e4b71b79f1e2bce6662bb994934f1bcbee314223b0df7b2b711ebb1a132d015e",
+    "etf/dual/decision.py": "046ee97f0b7c8c17acc30606871b5758598533a4e627eefe4f20fa730513b9ce",
+    "etf/dual/risk.py": "78a08e534b8846604029066d5a2c3cb0e8036826014166afb578c8ebc6d4fcde",
+    "etf/dual/store.py": "e6dcb4bb158e1ea6e5333f91ace6998e49580ebe2f32bada347fe88dc39dd7a5",
+    "etf/dual/worker.py": "057ab1bb1f667706ea5e014525e847556fdee18f8fefbb1685fd66106b0a08f8",
+    "etf/dual/sources.py": "1584a613cddda7c69b5178611e2d436a4adde9b36990dd69025e936c71452aaa",
+    "etf/dual/policy.json": "de8d1d0f1540ea31ac248fcf8596dd396d7d38a757627626c6d49ef54e6e4740",
+    "etf/dual/evaluation.py": "8a73bfa7c728cf3606445a0375e33bba7a48a9ff284a747158b48288f7bae2b4"
+  },
+  "policy": {
+    "version": "ETF-DUAL-2026-10-19-v2",
+    "frozen_at": "2026-10-19T18:35:45+00:00",
+    "prospective_start": "2026-10-20",
+    "dca_weights": {
+      "SMH": 0.6,
+      "QQQ": 0.1,
+      "TQQQ": 0.3
+    },
+    "core_weights": {
+      "SMH": 0.8,
+      "QQQ": 0.2
+    },
+    "dca_rule": "Each verified settled contribution is invested at the next regular-session decision; research fills at next-session open. No core sales.",
+    "tqqq_target": 0.3,
+    "tqqq_hard_cap": 0.35,
+    "gross_exposure_cap": 1.7,
+    "qqq_volatility_limit": 0.4,
+    "tqqq_drawdown_limit": 0.25,
+    "max_wait_sessions": 2,
+    "min_oos_sessions": 252,
+    "max_drawdown_worsening": 0.03,
+    "cost_bps": 5,
+    "tax_rates": {
+      "short_term": 0.3,
+      "long_term": 0.15,
+      "dividend": 0.3
+    },
+    "tax_note": "Illustrative sensitivity assumptions, not the owner's personal tax rates. No tax-alpha claim without verified tax lots and rates.",
+    "b_platform": "Open-Dev-Society/OpenStock",
+    "b_reference_commit": "2e0ad992a53a4cd9eeb6d4fac58f5bebefe23a5a",
+    "b_providers": [
+      "finnhub",
+      "fred",
+      "invesco",
+      "vaneck"
+    ],
+    "qqq_extreme_daily_loss": 0.1,
+    "extreme_volatility": 0.8,
+    "extreme_drawdown": 0.6,
+    "core_allocation_rule": "DCA fixed contribution weights; limited cash rotates to target deficits in operational planner",
+    "b_required_macro": [
+      "fed_funds",
+      "dgs10",
+      "dgs2",
+      "inflation_yoy"
+    ],
+    "macro_max_age_days": {
+      "fed_funds": 14,
+      "dgs10": 14,
+      "dgs2": 14,
+      "t10y2y": 14,
+      "nfci": 21,
+      "inflation_yoy": 75
+    },
+    "semiconductor_max_age_days": 120
+  },
+  "live_model_identical": true
+}

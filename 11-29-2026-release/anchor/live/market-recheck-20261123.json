@@ -1,0 +1,60 @@
+{
+  "status": "MARKET_RULE_REPLAY_ONLY",
+  "observed_at": "2026-11-23T17:53:50.738165+00:00",
+  "session": "2026-11-23",
+  "previous_session": "2026-11-20",
+  "prior_close_evidence_sha256": "e08e6c90e1efc302d40ab0491436244cfd445dd5900152c56cb7e76ef420bb61",
+  "october_control_exact_match": true,
+  "november_signal_asof": "2026-10-30",
+  "selected": [
+    {
+      "figi": "BBG00BLYKRZ7",
+      "symbol": "CRWD",
+      "weight": 0.2,
+      "known_through": "2026-10-30"
+    },
+    {
+      "figi": "BBG001S5TC52",
+      "symbol": "MRK",
+      "weight": 0.2,
+      "known_through": "2026-10-30"
+    },
+    {
+      "figi": "BBG001S5WYZ7",
+      "symbol": "TXN",
+      "weight": 0.2,
+      "known_through": "2026-10-30"
+    },
+    {
+      "figi": "BBG001S5ND38",
+      "symbol": "ADI",
+      "weight": 0.2,
+      "known_through": "2026-10-30"
+    },
+    {
+      "figi": "BBG001S5NNL6",
+      "symbol": "AMGN",
+      "weight": 0.2,
+      "known_through": "2026-10-30"
+    }
+  ],
+  "excluded": {
+    "WBD": "PRIOR_HISTORY_GAP_OR_IPO_WARMUP"
+  },
+  "last_close_active_coverage": "99/99",
+  "stress": {
+    "prior_session": "2026-11-20",
+    "VIX": 35.89,
+    "VXN": 45.25
+  },
+  "tracks": {
+    "bull50_transfer100": {
+      "new_quant_buy_filter": "WAIT_VOLATILITY_FILTER"
+    },
+    "bull_transfer100": {
+      "new_quant_buy_filter": "WAIT_VOLATILITY_FILTER"
+    }
+  },
+  "prospective_acceptance": false,
+  "broker_writes": 0
+}
