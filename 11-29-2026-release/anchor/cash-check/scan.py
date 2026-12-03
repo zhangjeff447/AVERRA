@@ -1,6 +1,7 @@
 """Read Anchor accounts on the exchange clock and preserve one private receipt per slot."""
 from contextlib import closing
 from datetime import datetime, time, timedelta
+from decimal import Decimal
 import fcntl
 import json
 import os
@@ -18,9 +19,10 @@ OUT=PROJECT/'state/anchor-cash-check'
 sys.path[:0]=[str(HERE.parent/'quant-anchor-live-20261124'),str(PROJECT/'production/etf-return-first/agent')]
 from anchor_broker import AnchorNativeAdapter,AnchorBroker
 from anchor_cycle import reconciled_books, failure_details
+from cash_receipts import cash_history
 from live_service import verified_manifest
 from paper_forward import ET,canonical,timestamp
-from sale_credit import settled_order_cap
+from sale_credit import booked_order_cap, settled_order_cap
 
 CAL=xc.get_calendar('XNYS')
 
@@ -46,10 +48,22 @@ def snapshot():
                             expected_account_hash=config['account_hash'])
         return broker.read_close()
 
+def deposit_check(reported, events):
+    expected = Decimal(reported['amount_cents']) / 100
+    matches = {event['id'] for event in events if event.get('kind') == 'DEPOSIT'
+               and event.get('source') == 'broker' and event.get('status') == 'completed'
+               and event.get('currency', 'USD') == 'USD' and Decimal(event['net_amount']) == expected
+               and timestamp(event['received_at']).astimezone(ET).date().isoformat() == reported['session']}
+    status = ('MATCHED_COMPLETED_DEPOSIT' if len(matches) == 1 else
+              'AMBIGUOUS_COMPLETED_DEPOSIT' if matches else 'AWAITING_BROKER_RECORD')
+    return {'session': reported['session'], 'amount_cents': reported['amount_cents'], 'status': status}
+
+
 def summarize(snap):
     at=timestamp(snap['as_of'])
     result=dict(checked_at=at.astimezone(ET).isoformat(),mode='READ_ONLY',
                 transfer_history='AVAILABLE' if snap['external_cash_events'] is not None else 'NOT_EXPOSED',
+                unleveraged_buying_power=snap['funds']['unleveraged'],
                 broker_cash=snap['funds']['cash'],unsettled=snap['funds']['unsettled'],
                 eligible_settled_cash=snap['funds']['safe_settled_cash'])
     try:
@@ -61,13 +75,46 @@ def summarize(snap):
         cache=STATE/'session-frame.json'
         regimes=json.loads(cache.read_text())['frame']['regimes_by_close'] if cache.is_file() else {}
         with ro(STATE/'journal.sqlite') as db:
+            pending = HERE/'deposit-pending.json'
+            if pending.is_file():
+                events = cash_history(db, snap['account_hash'], snap['external_cash_events'])
+                result['reported_deposit'] = deposit_check(json.loads(pending.read_text()), events)
             books=reconciled_books(db,opening,snap,at,regimes,isolate_unattributed_increase=True)
         result.update(status='BOOKS_CHECKED',cash_cents=books['cash_cents'],
                       unallocated_cash_cents=books['unallocated_cash_cents'],
+                      booked_order_cap_cents=booked_order_cap(books,snap),
                       order_cap_after_unallocated_cash_cents=settled_order_cap(books,snap))
     except Exception as exc:
         result.update(status='RECONCILIATION_UNAVAILABLE',**failure_details(exc))
     return result
+
+def previous_buying_power():
+    latest = None
+    for path in OUT.glob('*.json'):
+        try:
+            row = json.loads(path.read_text())
+            if 'unleveraged_buying_power' in row:
+                candidate = (timestamp(row['checked_at']), Decimal(row['unleveraged_buying_power']))
+                latest = max(latest, candidate) if latest is not None else candidate
+        except (OSError, ValueError, KeyError, ArithmeticError):
+            continue
+    return latest[1] if latest is not None else None
+
+
+def check_funds():
+    previous = previous_buying_power()
+    snap = snapshot()
+    observed = Decimal(snap['funds']['unleveraged'])
+    changed = previous is not None and observed != previous
+    # Pull history again after observing the change. The first read fetched it before the balance.
+    if changed:
+        snap = snapshot()
+    row = summarize(snap)
+    row.update(buying_power_changed=changed if previous is not None else None,
+               previous_buying_power=str(previous) if previous is not None else None,
+               first_observed_buying_power=str(observed),
+               order_history='REREAD_AFTER_CHANGE' if changed else 'CHECKED')
+    return row
 
 def main():
     now=datetime.now(ET)
@@ -82,7 +129,7 @@ def main():
         if p.is_file() and not check_only:
             return
         try:
-            row=summarize(snapshot())
+            row=check_funds()
         except Exception as exc:
             row=dict(status='BROKER_READ_FAILED',mode='READ_ONLY',checked_at=datetime.now(ET).isoformat(),
                      **failure_details(exc))

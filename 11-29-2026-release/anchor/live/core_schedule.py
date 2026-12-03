@@ -10,7 +10,7 @@ from strategy_b.planner import core_envelope
 import exchange_calendars
 
 from paper_forward import ET, cents
-from sale_credit import settled_order_cap
+from sale_credit import booked_order_cap
 
 ANCHOR_POLICY = json.loads(Path(__file__).with_name('anchor-policy-20261126.json').read_text())
 
@@ -58,7 +58,7 @@ def source_capacity(books, broker, source):
     dividend = cents(books.get('core_dividend_cents', 0))
     if dividend > total:
         raise ValueError('unreconciled_core_dividend_balance')
-    return min(dividend if source == 'DIVIDEND' else total - dividend, settled_order_cap(books, broker))
+    return min(dividend if source == 'DIVIDEND' else total - dividend, booked_order_cap(books, broker))
 
 
 def batch_id(now, source):

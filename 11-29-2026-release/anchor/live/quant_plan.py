@@ -9,7 +9,7 @@ import pandas as pd
 from anchor_broker import verify_quote
 from core_schedule import ANCHOR_POLICY, batch_id, core_batches, core_window_open, source_capacity
 from paper_forward import CORE, ET, FROZEN_SHA, TRACKS, cents, fresh, identity, shares, timestamp
-from sale_credit import sale_credit_proof, settled_order_cap
+from sale_credit import booked_order_cap, sale_credit_proof
 from trade_window import quant_window_open
 
 
@@ -192,7 +192,7 @@ def _quant_signals(frame, books, broker, now, cal, day, banned=frozenset()):
         ask = shares(broker['quotes'][symbol]['ask'])
         demands[symbol] = missing * ask * 100
     request = sum(demands.values(), Decimal(0))
-    safe = min(cents(books['cash_cents']['QUANT']), settled_order_cap(books, broker))
+    safe = min(cents(books['cash_cents']['QUANT']), booked_order_cap(books, broker))
     regime = frame.get('regime')
     proof = sale_credit_proof(books, broker, regime, day) if request > safe else None
     extra = int(shares(proof['broker_credit'])*100) if proof else 0

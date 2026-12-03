@@ -15,7 +15,7 @@ from tools.approval_compatibility import approval_required, order_from_response,
 
 from anchor_broker import verify_quote
 from core_schedule import verify_core_order
-from sale_credit import sale_credit_proof, settled_order_cap
+from sale_credit import booked_order_cap, broker_order_cap, sale_credit_proof
 from trade_window import OutsideQuantWindow, quant_window_open
 from paper_forward import CORE, ET, FROZEN_SHA, TRACKS, authorize_equity_side, cents, fresh, identity, shares, timestamp
 
@@ -97,7 +97,7 @@ def check_order(decision, snapshot, account_hash, now, *, db=None):
     balances = books['cash_cents']
     if set(balances) != {'CORE', 'QUANT'}:
         raise ValueError('invalid_sleeve_balances')
-    broker_safe = int(shares(snapshot['funds']['safe_settled_cash']) * 100)
+    broker_safe = broker_order_cap(snapshot)
     outside_cash = books.get('outside_cash_cents', 0)
     if type(outside_cash) is not int or outside_cash > 0:
         raise ValueError('invalid_sleeve_balances')
@@ -130,7 +130,7 @@ def check_order(decision, snapshot, account_hash, now, *, db=None):
         raise ValueError('sleeve_positions_unreconciled')
     verify_quote(snapshot['quotes'][symbol], now)
     if side == 'BUY':
-        available = min(cents(balances[sleeve]), settled_order_cap(books, snapshot))
+        available = min(cents(balances[sleeve]), booked_order_cap(books, snapshot))
         amount = cents(order['budget_cents'])
         if amount > available:
             proof = sale_credit_proof(books, snapshot, decision.get('market_regime'), day) if sleeve == 'QUANT' else None
