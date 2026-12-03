@@ -3,7 +3,7 @@
   "tests": "266 passed; published cash reader 2 passed",
   "scope": "sanitized current source export",
   "files": {
-    "README.md": "a1fd9cdc25968b5439f7456b9a15b8acb565c385a3d1589ae6f1c7c65b12aa4d",
+    "README.md": "1bc2d3cf145851aefb5f8ff381eb895fb98f21bdfa2cc9964ae9cad5cf92c003",
     ".gitignore": "a051b3916ffec1bf3f98da2d5994bd4cfc647e4653b409d1ded6746876d5e643",
     "reporter/package-manifest.json": "7ef2ea80f6d76715a46cb78bbd33a7b6353bb4ed346d2b0b4b006bb0582961e4",
     "reporter/sender.py": "7b1a42174de983649afcc7522e491391f6c4c99f48ec1f2fbbd98c7e81c67097",
@@ -317,5 +317,7 @@
     "reporter/engine/frozen/etf/dual/agent_a.py": "ca6bc85718336c6704f018027b5fdb6bcea6ada236e3464f4f807132eae24c02",
     "reporter/tests/fixtures/report-2026-11-12-1530.txt": "a4807e652b895e42dbe8ce732ec4ca7939a3f5bf5d5d39accc4a5e5661b1cb63",
     "reporter/tests/fixtures/report-2026-11-16-1230.txt": "95d5fc309aa884ba2a894aa3d85996e21ffbf68ef12ddb1e221bbdcf8d834baf"
-  }
+  },
+  "name": "Anchor",
+  "version": "v2.0.1"
 }
