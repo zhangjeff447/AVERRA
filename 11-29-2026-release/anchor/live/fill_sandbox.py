@@ -28,6 +28,31 @@ def reconcile_paper_order(path, ref, native_receipts, *, complete):
     return _reconcile_order(path, ref, native_receipts, complete=complete, native=False)
 
 
+def with_execution_currency(receipts):
+    """2026-12-01: Robinhood MCP equity executions carry no ``currency`` field (first live fill, ABBV).
+
+    The account is verified USD-only on every read (anchor_broker.cash_components), so a missing execution
+    currency is USD, unless the order itself names another currency. A currency that is present is never
+    changed, so a non-USD fill is still rejected by the journal. The caller's receipts are not modified.
+    """
+    if not isinstance(receipts, list):
+        return receipts
+    out = []
+    for order in receipts:
+        if not isinstance(order, dict) or not isinstance(order.get('executions'), list):
+            out.append(order)
+            continue
+        named = (order.get('dollar_based_amount') or {}).get('currency_code') if isinstance(
+            order.get('dollar_based_amount'), dict) else None
+        if named not in (None, 'USD'):
+            out.append(order)
+            continue
+        executions = [dict(fill, currency='USD') if isinstance(fill, dict) and 'currency' not in fill else fill
+                      for fill in order['executions']]
+        out.append(dict(order, executions=executions))
+    return out
+
+
 def reconcile_native_order(path, ref, native_receipts, *, complete):
     """Record authentic receipts from the appointed runner's broker read."""
     return _reconcile_order(path, ref, native_receipts, complete=complete, native=True)
@@ -60,8 +85,16 @@ def _reconcile_order(path, ref, native_receipts, *, complete, native):
                 raise ValueError('submit_attempt_unverified')
             plan = json.loads(row['plan'])
         authorize_equity_side(plan['symbol'], plan['side'])
+        # 2026-12-01: Robinhood MCP does not keep the ref_id sent with place_equity_order; it assigns its own
+        # (first live native fill: sent d9578098-…, receipt carried 01a2323a-…). The broker order id returned by
+        # place for this very reference is the binding, so a different broker ref_id is expected. It is still a
+        # conflict if that receipt carries one of this journal's other references.
+        others = set()
+        if native:
+            others = {r for (r,) in db.execute('SELECT ref FROM native_intents WHERE ref != ?', (ref,))}
         for receipt in native_receipts:
-            if row['broker_id'] and receipt.get('id') == row['broker_id'] and receipt.get('ref_id') not in (None, ref):
+            if row['broker_id'] and receipt.get('id') == row['broker_id'] and receipt.get('ref_id') not in (None, ref) and (
+                    not native or receipt.get('ref_id') in others):
                 raise ValueError('broker_receipt_ref_conflict')
         with journal.transaction():
             db.execute(f'''CREATE TABLE IF NOT EXISTS {outbox} (
@@ -74,6 +107,8 @@ def _reconcile_order(path, ref, native_receipts, *, complete, native):
                 ON CONFLICT(id) DO NOTHING''', (ref, ref, plan['symbol'], plan['side'],
                 plan.get('amount', '0'), plan.get('quantity', '0'), row['broker_id'],
                 datetime.now(timezone.utc).isoformat(), json.dumps(plan, sort_keys=True)))
+        if native:
+            native_receipts = with_execution_currency(native_receipts)
         journal.reconcile(native_receipts, complete=complete)
         status = journal.get(ref)['status']
         with journal.transaction():

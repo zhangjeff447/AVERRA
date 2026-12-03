@@ -3,6 +3,7 @@ from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import fcntl
+import re
 from pathlib import Path
 import sqlite3
 from time import sleep
@@ -15,11 +16,14 @@ from ledger_rollforward import rollforward
 from manual_overlay import overlay, split_outside_dividends
 from paper_forward import timestamp
 from native_notifications import deliver_pending_fills
-from native_order import execute
+from native_order import MAX_ATTEMPTS, RETRY_AFTER_SECONDS, clean_rejection, execute
 from paper_forward import ET
 from quant_plan import core_plan, quant_plan
 
 TERMINAL = ('FILLED', 'CANCELED', 'REJECTED', 'REJECTED_BEFORE_SUBMIT')
+
+
+SAFE_CODE = re.compile(r'[a-z]+(?:_[a-z0-9]+)+(?::[A-Za-z0-9._\-]{1,40}){0,2}')
 
 
 def failure_details(exc):
@@ -34,7 +38,25 @@ def failure_details(exc):
         'no_borrowing_capability_unverified', 'close_baseline_not_previous_session',
         'manual_adjustment_invalid', 'manual_fill_unexplained', 'account_has_short_options',
     }
-    return {'error_type': type(exc).__name__, 'reason': code if code in allowed else type(exc).__name__}
+    # 2026-11-28：除白名单外，也保留本程序自己的错误代码（小写下划线，可带 :代码/原因），
+    # 以便定位"等待数据"的原因；券商回包、带空格或其他格式的文本仍只记类型名。
+    safe = SAFE_CODE.fullmatch(code) is not None
+    details = {'error_type': type(exc).__name__, 'reason': code if code in allowed or safe else type(exc).__name__}
+    where = failure_location(exc)
+    if where:
+        details['at'] = where
+    return details
+
+
+def failure_location(exc):
+    """Innermost frame inside Anchor or the agent runtime, as file:line (no messages, no values)."""
+    import traceback
+    frames = traceback.extract_tb(exc.__traceback__) if exc.__traceback__ else []
+    ours = [f for f in frames if '/site-packages/' not in f.filename and '/lib/python' not in f.filename]
+    if not ours:
+        return None
+    f = ours[-1]
+    return f'{Path(f.filename).name}:{f.lineno}:{f.name}'
 
 
 def open_intent(db):
@@ -42,6 +64,55 @@ def open_intent(db):
     if not exists:
         return None
     return db.execute('SELECT ref,state FROM native_intents WHERE state NOT IN (?,?,?,?)', TERMINAL).fetchone()
+
+
+def order_availability(db, at):
+    """Order ids that may not be sent now: (used for the day, waiting for a retry slot).
+
+    An id whose every intent failed before reaching the broker (REJECTED_BEFORE_SUBMIT, no broker id)
+    may be tried again RETRY_AFTER_SECONDS after its last failure, up to MAX_ATTEMPTS in total.
+    """
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='native_intents' AND type='table'").fetchone():
+        return set(), set()
+    rows = {}
+    for oid, ref, state, broker_id in db.execute(
+            "SELECT json_extract(order_json,'$.id'), ref, state, broker_id FROM native_intents"):
+        rows.setdefault(oid, []).append((ref, state, broker_id))
+    failed = {}
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='native_attempts' AND type='table'").fetchone():
+        for ref, failed_at in db.execute('SELECT ref, failed_at FROM native_attempts'):
+            failed[ref] = timestamp(failed_at)
+    used, waiting = set(), set()
+    for oid, intents in rows.items():
+        if not all(clean_rejection(state, broker_id) for _, state, broker_id in intents) or len(intents) >= MAX_ATTEMPTS:
+            used.add(oid)
+            continue
+        last = max((failed[ref] for ref, _, _ in intents if ref in failed), default=None)
+        if last is not None and (at - last).total_seconds() < RETRY_AFTER_SECONDS:
+            waiting.add(oid)
+    return used, waiting
+
+
+DRIFT_MIN_CENTS = 50
+DRIFT_SHARE = 2  # percent
+
+
+def within_price_drift(original, decision):
+    """Keep the reviewed order when the fresh replan differs only by a small BUY budget drift.
+
+    Entry budgets are shares x ask, scaled to the sleeve's cash, so they move by cents between two reads
+    seconds apart. The reviewed amount is kept (the broker reviewed exactly that), and check_order still
+    tests it against the fresh cash. Anything else that differs is returned unchanged and rejected.
+    """
+    revised = decision['order']
+    same = {k: v for k, v in original.items() if k != 'budget_cents'} == {k: v for k, v in revised.items() if k != 'budget_cents'}
+    if (not same or original.get('side') != 'BUY' or 't0_authorization' in original
+            or type(original.get('budget_cents')) is not int or type(revised.get('budget_cents')) is not int):
+        return decision
+    limit = max(DRIFT_MIN_CENTS, original['budget_cents'] * DRIFT_SHARE // 100)
+    if abs(revised['budget_cents'] - original['budget_cents']) > limit:
+        return decision
+    return dict(decision, order=original)
 
 
 def reconciled_books(db, opening, snapshot, at, regimes=None, *, isolate_unattributed_increase=False):
@@ -58,6 +129,20 @@ def reconciled_books(db, opening, snapshot, at, regimes=None, *, isolate_unattri
         raise ValueError('cash_flow_requires_reconciliation')
     books['unallocated_cash_cents'] = difference if difference > 1 else 0
     return books
+
+
+def month_ma200_exits(db, at):
+    """本月已提交（非提交前拒绝/券商拒绝）的 200 日线卖出；当月不再买回这些股票。"""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='native_intents' AND type='table'").fetchone():
+        return frozenset()
+    month = at.astimezone(ET).strftime('%Y-%m')
+    banned = set()
+    for (oid,) in db.execute("SELECT json_extract(order_json,'$.id') FROM native_intents "
+                             "WHERE state NOT IN ('REJECTED_BEFORE_SUBMIT','REJECTED')"):
+        parts = str(oid).split(':')
+        if len(parts) == 3 and parts[2] == 'ma200-exit' and parts[0][:7] == month:
+            banned.add(parts[1])
+    return frozenset(banned)
 
 
 def cycle(path, broker, opening, frame, policy, *, writer=None, isolate_unattributed_increase=False,
@@ -96,7 +181,7 @@ def _cycle(path, broker, opening, frame, policy, *, writer, isolate_unattributed
             at = now()
             books = reconciled_books(db, opening, current, at, frame.get('regimes_by_close'),
                                      isolate_unattributed_increase=isolate_unattributed_increase)
-            quant = quant_plan(frame, books, current, at)
+            quant = quant_plan(frame, books, current, at, month_ma200_exits(db, at))
             core = core_plan(frame, books, current, at, policy, db)
             if quant['reason'] == 'EXITS':
                 chosen = quant
@@ -125,17 +210,21 @@ def _cycle(path, broker, opening, frame, policy, *, writer, isolate_unattributed
             return {'status': plan['reason'], 'orders': 0, **unallocated}
         if writer is None:
             return {'status': 'READ_ONLY_ORDER_CANDIDATES', 'orders': len(plan['decisions']), **unallocated}
-        issued = db.execute("SELECT 1 FROM sqlite_master WHERE name='native_intents' AND type='table'").fetchone()
-        used = set()
-        if issued:
-            used = {x[0] for x in db.execute("SELECT json_extract(order_json,'$.id') FROM native_intents")}
-        first = next((d for d in plan['decisions'] if d['order']['id'] not in used), None)
+        used, waiting = order_availability(db, now())
+        first = next((d for d in plan['decisions'] if d['order']['id'] not in used | waiting), None)
         if first is None:
+            if any(d['order']['id'] in waiting for d in plan['decisions']):
+                return {'status': 'WAIT_ORDER_RETRY', 'orders': 0, **unallocated}
             return {'status': 'PLAN_ORDERS_ALREADY_USED', 'orders': 0}
 
         def replan(current):
-            candidates = make_plan(current)['decisions']
-            return next((d for d in candidates if d['order']['id'] == first['order']['id']), {'order': None})
+            # 2026-12-01: the native boundary rereads only the order's own symbol, but entries are sized
+            # from every target's quote; replan from a full fresh read of the same symbols as the first plan.
+            full = broker.read(symbols)
+            match = next((d for d in make_plan(full)['decisions'] if d['order']['id'] == first['order']['id']), None)
+            if match is None:
+                return {'order': None}
+            return within_price_drift(first['order'], match)
 
         result = {'status': execute(path, broker, writer, first, replan, now=now), **unallocated}
         if first['order']['book'] == 'CORE':
@@ -183,7 +272,9 @@ def run_session(path, broker, opening, frame_at, policy, record, *, writer=None,
                         break
                     result = cycle(path,broker,opening,frame,policy,writer=writer,now=now,
                                    isolate_unattributed_increase=isolate_cash)
-        except (OSError, ValueError, RuntimeError) as exc:
+        except Exception as exc:
+            # 2026-11-30: any failure (not only OS/Value/Runtime errors) is recorded for this minute and the
+            # session continues; previously other types escaped, re-entered the session and left no record.
             result = {'status':'WAIT_CYCLE_DATA', **failure_details(exc)}
         record(tick,result)
         if send_fill is not None:

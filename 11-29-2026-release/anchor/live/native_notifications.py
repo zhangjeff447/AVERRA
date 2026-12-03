@@ -97,7 +97,8 @@ def poll_manual_fills(broker, path, since):
     status = {}
     for options, tool in ((False, 'get_equity_orders'), (True, 'get_option_orders')):
         try:
-            orders = retry_read(lambda: broker.collection(tool, 'orders'),
+            read = getattr(broker, 'recent_collection', broker.collection)
+            orders = retry_read(lambda: read(tool, 'orders'),
                                 reconnect=broker.adapter.reconnect_read)
             queue_manual_fills(path, orders, options=options, since=since)
             status[tool] = 'OK'

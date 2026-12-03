@@ -15,7 +15,7 @@ from paper_forward import ET, shares, timestamp
 from risk_checkpoint import record_close
 
 
-def completed_session(ledger, risk_path, broker, opening, daily, previous, official_closes, now):
+def completed_session(ledger, risk_path, broker, opening, daily, previous, official_closes, now, *, snapshot=None):
     """Caller supplies same-session finished closing bars, separately from broker live quotes."""
     cal = exchange_calendars.get_calendar('XNYS')
     day = now.astimezone(ET).date().isoformat()
@@ -25,7 +25,7 @@ def completed_session(ledger, risk_path, broker, opening, daily, previous, offic
     if previous['valued_through'] != prior or daily['known_through'] != prior:
         raise ValueError('close_baseline_not_previous_session')
     prior_close = cal.session_close(prior).to_pydatetime()
-    snap = broker.read(())
+    snap = broker.read(()) if snapshot is None else snapshot
     at = max(now,timestamp(snap['as_of']))
     cutoff = timestamp(previous['cash_cutoff']) if previous.get('cash_cutoff') else prior_close
     if not snap['complete_orders'] or snap['pending_approvals'] or any(
@@ -36,9 +36,6 @@ def completed_session(ledger, risk_path, broker, opening, daily, previous, offic
             raise ValueError('close_has_unresolved_local_intent')
         books = reconciled_books(db,opening,snap,at,daily['regimes_by_close'],
                                  isolate_unattributed_increase=True)
-        folded = fold(db, day, at.isoformat(), books)
-        if folded:
-            books['unallocated_cash_cents'] -= folded['folded_increase_cents']
         positions = books['positions']['QUANT']
         values = []
         for symbol, quantity in positions.items():
@@ -60,6 +57,9 @@ def completed_session(ledger, risk_path, broker, opening, daily, previous, offic
         if db.execute("SELECT 1 FROM sqlite_master WHERE name='anchor_sweeps' AND type='table'").fetchone():
             transfers = db.execute('SELECT amount_cents,reserved_at FROM anchor_sweeps').fetchall()
         todays_sweep = sum(amt for amt,at in transfers if timestamp(at).astimezone(ET).date().isoformat()==day)
+        folded = fold(db, day, at.isoformat(), books)
+        if folded:
+            books['unallocated_cash_cents'] -= folded['folded_increase_cents']
     new_sweep = 0
     if not todays_sweep:
         new_sweep = record_sweep(ledger,events,books,regime=daily['regime'],opening_at=opening_at,at=at,

@@ -22,6 +22,7 @@ from anchor_cycle import cycle, failure_details, open_intent
 from daily_inputs import alpaca_pages, completed_bars, fetch_inputs
 from entry_observation import capture
 from en1_shadow import capture as capture_en1
+from state_backup import capture as capture_backup
 from native_notifications import bind_telegram_sender, deliver_pending_fills, poll_manual_fills
 from paper_forward import CORE, ET, canonical
 from session_close import completed_session
@@ -46,6 +47,32 @@ def verified_manifest():
     return local
 
 
+def fresh_writer(bind):
+    """Bind a new broker write connection at the start of every order (its review), so an order never
+    uses a connection that sat idle since the session began. Submit reuses the review's connection."""
+    current = {}
+
+    def writer(tool, params):
+        if tool == 'review_equity_order' or 'writer' not in current:
+            current['writer'] = bind()
+        return current['writer'](tool, params)
+    return writer
+
+
+def record_failure(state, exc):
+    # Same envelope as minute records (tick, decision) so every reader of cycles.jsonl can skip it safely.
+    now = datetime.now(ET)
+    event = dict(mode='LIVE', status='SESSION_FAILURE', checked_at=datetime.now(timezone.utc).isoformat(),
+                 tick=now.replace(second=0, microsecond=0).isoformat(), decision=dict(status='SESSION_FAILURE'),
+                 **failure_details(exc))
+    try:
+        with (state/'cycles.jsonl').open('a') as stream:
+            print(json.dumps(event), file=stream, flush=True)
+        print('session failure:', event['error_type'], event.get('at', ''), file=sys.stderr, flush=True)
+    except OSError:
+        pass
+
+
 def opening_and_risk(state, account, prior):
     digest, payload = read_state(state/'opening.sqlite','SELECT digest,evidence FROM opening WHERE singleton=1')
     opening = json.loads(payload)
@@ -59,13 +86,14 @@ def closing_marks(day, symbols, now):
     if not symbols:
         return {}
     start = datetime.fromisoformat(day).replace(tzinfo=ET)
+    end = min(now, start + timedelta(days=1, seconds=-1))
     marks = {}
     # The user's own (OUTSIDE) symbols may lack bars; only QUANT symbols are required later.
     for batch in ([sorted(symbols)] + [[s] for s in sorted(symbols)]):
         if all(s in marks for s in batch):
             continue
         try:
-            rows,_ = alpaca_pages(batch,start,now,adjustment='raw')
+            rows,_ = alpaca_pages(batch,start,end,adjustment='raw')
             selected = completed_bars(rows,batch,[day])
         except Exception:
             continue
@@ -122,7 +150,7 @@ def run(state, launch, *, preflight=False):
         if frame is None:
             return {'status':'WAIT_DATA','opening_sources':evidence}
         sender = bind_telegram_sender(broker)
-        native_writer = adapter.bind_order_writer(launch['account_hash'])
+        native_writer = fresh_writer(lambda: adapter.bind_order_writer(launch['account_hash']))
 
         def writer(tool, params):
             if (state/'enabled').read_text().strip() != launch['release_id']:
@@ -181,10 +209,14 @@ def finish_day(state, launch):
     with TemporaryDirectory(prefix='anchor-close-local-') as scratch:
         adapter = AnchorNativeAdapter(scratch,config['credential_config'])
         broker = AnchorBroker(adapter,expected_account_hash=launch['account_hash'])
-        snapshot = broker.read(())
+        snapshot = broker.read_close()
         symbols = set(snapshot['positions'])-CORE
         marks = closing_marks(day,symbols,datetime.now(ET))
-        completed_session(state/'journal.sqlite',risk_db,broker,opening,cached['frame'],risk,marks,datetime.now(ET))
+        result = completed_session(state/'journal.sqlite',risk_db,broker,opening,cached['frame'],risk,marks,
+                                   datetime.now(ET),snapshot=snapshot)
+        atomic_json(state/'close-health.json',dict(session=day,status='POSTED',valued_through=result['valued_through'],
+                    checked_at=datetime.now(timezone.utc).isoformat(),
+                    cash_history='AVAILABLE' if snapshot['external_cash_events'] is not None else 'NOT_EXPOSED'))
         deliver_pending_fills(state/'journal.sqlite',bind_telegram_sender(broker))
 
 
@@ -202,8 +234,9 @@ def manual_notification_check(state, launch):
         with TemporaryDirectory(prefix='anchor-manual-read-') as scratch:
             adapter = AnchorNativeAdapter(scratch, config['credential_config'])
             broker = AnchorBroker(adapter, expected_account_hash=launch['account_hash'])
-            status = poll_manual_fills(broker, state/'manual-notification.sqlite',
-                                       datetime(2026, 11, 25, tzinfo=ET))
+            # 只提醒最近 7 天的手动成交（已发过的按成交编号去重，不会重复）。
+            since = max(datetime(2026, 11, 25, tzinfo=ET), datetime.now(ET) - timedelta(days=7))
+            status = poll_manual_fills(broker, state/'manual-notification.sqlite', since)
     except Exception as exc:
         status = {'poll': type(exc).__name__}
     atomic_json(report, {'checked_at': now.isoformat(), 'sources': status})
@@ -244,6 +277,9 @@ def main():
                 result = {'status':'WAIT_VALIDATION','reason':type(exc).__name__}
                 if isinstance(exc,ValueError):
                     result['reason'] = str(exc)
+                # 2026-11-30: keep a durable trace of every session-level failure (type and code location
+                # only; the health file alone is overwritten on the next loop).
+                record_failure(state, exc)
             atomic_json(Path(launch['health_path']),dict(result,mode='LIVE',broker_writes_enabled=True,
                                                         checked_at=datetime.now(timezone.utc).isoformat()))
             if result['status']=='MARKET_CLOSED':
@@ -255,6 +291,10 @@ def main():
                     capture_en1(state,datetime.now(ET),atomic_json)
                 except (OSError, ValueError, TypeError, KeyError) as exc:
                     print('EN1 shadow unavailable:',type(exc).__name__,file=sys.stderr,flush=True)
+                try:
+                    capture_backup(state,datetime.now(ET),atomic_json)
+                except (OSError, ValueError, TypeError, KeyError, sqlite3.Error) as exc:
+                    print('state backup unavailable:',type(exc).__name__,file=sys.stderr,flush=True)
             manual_notification_check(state, launch)
             sleep(25 if result['status'].startswith('WAIT') else 55)
 

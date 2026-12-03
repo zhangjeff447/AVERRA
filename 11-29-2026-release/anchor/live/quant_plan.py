@@ -96,7 +96,7 @@ def selective_t0_limit(sales, *, day, state, needed_cents, settled_cents, spent_
     return min(needed_cents - settled_cents, remaining, cents(broker_extra_cents))
 
 
-def quant_plan(frame, books, broker, now):
+def quant_plan(frame, books, broker, now, banned=frozenset()):
     """Return only orders justified by the passed-in frozen target and verified quote."""
     if now.utcoffset() is None:
         raise ValueError('timezone_required')
@@ -106,9 +106,9 @@ def quant_plan(frame, books, broker, now):
     if not cal.is_session(day) or not cal.session_open(day) <= now < cal.session_close(day):
         return {'reason': 'OUTSIDE_REGULAR_SESSION', 'decisions': []}
     if quant_window_open(now, cal):
-        return _quant_signals(frame, books, broker, now, cal, day)
+        return _quant_signals(frame, books, broker, now, cal, day, banned)
     try:
-        plan = _quant_signals(frame, books, broker, now, cal, day)
+        plan = _quant_signals(frame, books, broker, now, cal, day, banned)
         observation = {'signal': plan['reason'], 'candidates': [
             {key: decision['order'][key] for key in ('symbol','side')}
             for decision in plan['decisions']]}
@@ -117,7 +117,7 @@ def quant_plan(frame, books, broker, now):
     return {'reason': 'OUTSIDE_QUANT_WINDOW', 'decisions': [], 'quant_observation': observation}
 
 
-def _quant_signals(frame, books, broker, now, cal, day):
+def _quant_signals(frame, books, broker, now, cal, day, banned=frozenset()):
     prior = cal.previous_session(day).date().isoformat()
     if frame['known_through'] != prior or frame['strategy_sha256'] != FROZEN_SHA:
         raise ValueError('unverified_prior_session_signals')
@@ -133,12 +133,20 @@ def _quant_signals(frame, books, broker, now, cal, day):
     targets = {} if frame['paused'] else {s: shares(q) for s, q in frame['targets'].items()}
     if set(targets) & CORE:
         raise ValueError('core_signal_in_quant_plan')
+    ma200_exits = set()
     for symbol in held:
         if symbol not in targets:
             continue
         trade_context = frame['market'][symbol]
         if shares(trade_context['previous_close']) < shares(trade_context['ma200']):
             targets.pop(symbol)
+            ma200_exits.add(symbol)
+    # 用户 2026-11-28 确认：与回测一致，本月已因跌破 200 日线卖出的股票，当月不再买回。
+    for symbol in banned:
+        if symbol in targets:
+            targets.pop(symbol)
+            if symbol in held:
+                ma200_exits.add(symbol)
 
     metadata = dict(strategy_sha256=FROZEN_SHA, funding_mode=TRACKS[0], signal_through=prior,
                     volatility_allows_quant_buy=not frame['paused'] and frame['stress'] is False,
@@ -157,7 +165,7 @@ def _quant_signals(frame, books, broker, now, cal, day):
         basis = shares(books['quant_basis'][symbol])
         if not basis:
             raise ValueError('basis_missing_for_exit')
-        exits.append(dict(metadata, order=dict(id=f'{day}:{symbol}:exit', symbol=symbol, side='SELL',
+        exits.append(dict(metadata, order=dict(id=f'{day}:{symbol}:' + ('ma200-exit' if symbol in ma200_exits else 'exit'), symbol=symbol, side='SELL',
                                                book='QUANT', quantity=str(excess), basis_per_share=str(basis))))
     if exits or not metadata['volatility_allows_quant_buy']:
         return {'reason': 'EXITS' if exits else 'VOLATILITY_OR_DRAWDOWN_WAIT', 'decisions': exits}

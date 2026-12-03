@@ -1,5 +1,5 @@
 """Read the Anchor account, including non-core equities, through native Robinhood MCP."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from hashlib import sha256
 from time import sleep
@@ -143,8 +143,41 @@ class NativeOrderWriter:
         return self.unpack(self.transport.call_tool(tool, params))
 
 
+# 订单只读最近 120 天（Robinhood 的 GTC 订单 90 天后自动失效，更早的订单不可能再成交或改变状态）。
+RECENT_ORDER_DAYS = 120
+
+
 class AnchorBroker(Broker):
     """Reuse native pagination and envelope parsing with Anchor's broader symbol scope."""
+
+    def recent_collection(self, name, field, *, days=RECENT_ORDER_DAYS, now=None):
+        """Read newest-first order pages and stop once a page reaches orders older than the window.
+        If the broker ever returns rows that are not newest-first, keep reading everything (old behaviour)."""
+        cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=days)
+        rows, cursor, seen, ordered, last = [], None, set(), True, None
+        for _ in range(100):
+            page = self.call(name, dict(account_number=self.account, **({'cursor': cursor} if cursor else {})))['data']
+            if not isinstance(page.get(field), list):
+                raise ValueError('collection_incomplete:' + field)
+            batch = page[field]
+            try:
+                stamps = [timestamp(r['created_at']) for r in batch]
+            except (KeyError, TypeError, ValueError):
+                stamps, ordered = [], False
+            if any(a < b for a, b in zip(stamps, stamps[1:])) or (stamps and last is not None and stamps[0] > last):
+                ordered = False
+            if stamps:
+                last = stamps[-1]
+            rows += batch
+            cursor = page.get('next')
+            if not cursor:
+                return rows
+            if ordered and stamps and stamps[-1] < cutoff:
+                return rows
+            if cursor in seen:
+                raise ValueError('pagination_loop')
+            seen.add(cursor)
+        raise ValueError('pagination_incomplete')
 
     def read(self, symbols=()):
         for delay in (1, 2, None):
@@ -155,7 +188,11 @@ class AnchorBroker(Broker):
                     raise
                 sleep(delay)
 
-    def _read_anchor(self, symbols):
+    def read_close(self):
+        """Use settled funds and broker fills; completed SIP bars supply closing marks separately."""
+        return retry_read(lambda: self._read_anchor((), closing=True), reconnect=self.adapter.reconnect_read)
+
+    def _read_anchor(self, symbols, *, closing=False):
         started = datetime.now(timezone.utc)
         accounts = self.call('get_accounts', {})['data']['accounts']
         eligible = [a for a in accounts if a.get('state') == 'active' and a.get('agentic_allowed') is True
@@ -165,9 +202,9 @@ class AnchorBroker(Broker):
         account = eligible[0]
         self.account = account['account_number']
         positions = position_map(self.collection('get_equity_positions', 'positions'))
-        orders = self.collection('get_equity_orders', 'orders')
+        orders = self.recent_collection('get_equity_orders', 'orders')
         try:
-            option_orders = self.collection('get_option_orders', 'orders')
+            option_orders = self.recent_collection('get_option_orders', 'orders')
         except Exception:
             # Only needed to explain the user's own option trades; without it such a gap still blocks.
             option_orders = None
@@ -176,6 +213,22 @@ class AnchorBroker(Broker):
         if type(setting.get('human_must_approve_trades')) is not bool:
             raise ValueError('approval_setting_unverified')
         portfolio = self.call('get_portfolio', {'account_number': self.account})['data']
+        if closing:
+            if option_orders is None:
+                raise ValueError('close_option_order_history_unavailable')
+            funds = cash_components(account, portfolio)
+            confirm = self.call('get_portfolio', {'account_number': self.account})['data']
+            if (funds != cash_components(account, confirm)
+                    or portfolio.get('external_cash_events') != confirm.get('external_cash_events')):
+                raise ValueError('close_account_cash_changed_during_read')
+            fresh(started, datetime.now(timezone.utc))
+            active = [a for a in approvals if a.get('status', a.get('state')) not in (
+                'approved', 'rejected', 'expired', 'cancelled', 'canceled')]
+            return dict(as_of=started.isoformat(), account_hash=self.expected_account_hash,
+                        positions=positions, orders=orders, option_orders=option_orders,
+                        complete_orders=True, pending_approvals=active,
+                        funds={key: str(value) for key, value in funds.items()},
+                        external_cash_events=portfolio.get('external_cash_events'))
         wanted = sorted(set(symbols) | positions.keys() | CORE)
         quotes = {}
         for i in range(0, len(wanted), 25):

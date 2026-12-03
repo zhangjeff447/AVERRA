@@ -271,6 +271,49 @@ def peer_arguments(output):
     return {key:output[key] for key in ('claims','summary')}
 
 
+PROMPT_SOFT_LIMIT=150000
+INDEX_KEYS=('id','kind','scope','as_of')
+INDEX_NOTE=('Rows marked indexed_only are sealed records shown by ID only to keep the revision short. '
+    'Each side saw its own records in full in round 0. Cite an indexed row only if you already relied on it.')
+
+
+def cited_ids(outputs):
+    """Every evidence ID either side relied on in its latest sealed output."""
+    ids=set()
+    for output in outputs.values():
+        for claim in output.get('claims',[]):ids.update(claim.get('evidence_ids',[]))
+        for revision in output.get('revisions',[]) or []:ids.update(revision.get('evidence_ids',[]))
+    return ids
+
+
+def index_row(row):
+    return dict({k:row[k] for k in INDEX_KEYS if k in row},indexed_only=True)
+
+
+# Analyst outputs are what the debate checks, and the witnesses' sealed views (C prediction
+# markets, D KiT model) must be weighed in every round; these short records always stay in full.
+ALWAYS_FULL=('initial:','model:D:','expectation:C:','coverage:C:','answer:')
+
+
+def focus_evidence(rows,keep):
+    return [row if row['id'] in keep or row['id'].startswith(ALWAYS_FULL) else index_row(row) for row in rows]
+
+
+def context_chars(context):
+    return len(json.dumps(context,ensure_ascii=False,separators=(',',':')))
+
+
+def fit_budget(context,keep,limit=PROMPT_SOFT_LIMIT):
+    """Guard: shorten an oversized prompt (index uncited rows, drop repeated community text)
+    instead of abandoning the whole debate. Never removes a cited or new record."""
+    if context_chars(context)<=limit:return context
+    context=dict(context,evidence=focus_evidence(context['evidence'],keep),evidence_note=INDEX_NOTE)
+    for key in ('community_reference','community_guidance'):
+        if context_chars(context)<=limit:break
+        context.pop(key,None)
+    return context
+
+
 def model_source_groups(records, *, compact):
     groups=source_groups(records)
     if compact:
@@ -370,7 +413,7 @@ def run(pair,root,model,*,day,max_rounds=2,wall_seconds=125,client=None,clock=ti
         'same-source or repeated reporting cannot independently corroborate an event.')
     schema=json.loads(Path(__file__).with_name('agent_schema.json').read_text())
     judge_schema=json.loads(Path(__file__).with_name('judge_schema.json').read_text())
-    transcript=[];latest={};status='DEBATE_STARTED';stop_reason=None;answers=[]
+    transcript=[];latest={};status='DEBATE_STARTED';stop_reason=None;answers=[];fresh_ids=set()
     call_budget=min(getattr(model,'call_seconds',45),45)
     judge_budget=min(getattr(model,'judge_seconds',call_budget),70)
     supplement_sha=digest(list(b_evidence)) if b_evidence else None
@@ -401,7 +444,14 @@ def run(pair,root,model,*,day,max_rounds=2,wall_seconds=125,client=None,clock=ti
                     previous_own=peer_arguments(latest[role]) if round_number else None,
                     sealed_peer=peer_arguments(latest['B' if role=='A' else 'A']) if round_number else None,
                     protected_performance_gate_verified=False)
-                if e_evidence:
+                if round_number:
+                    # Revision: full text only for what either side cited plus anything new since
+                    # the last round; everything else stays sealed and is listed by ID.
+                    keep=cited_ids(latest)|fresh_ids
+                    contexts[role]['evidence']=focus_evidence(contexts[role]['evidence'],keep)
+                    contexts[role]['evidence_note']=INDEX_NOTE
+                if e_evidence and not round_number:
+                    # Community context only decides what to verify in round 0; it is not citable.
                     contexts[role]['community_guidance']=COMMUNITY_GUIDANCE
                     contexts[role]['community_reference']=model_evidence(e_evidence)
                 if holdings_present and (round_number or role=='B'):
@@ -423,6 +473,8 @@ def run(pair,root,model,*,day,max_rounds=2,wall_seconds=125,client=None,clock=ti
                         'Use derived:B records to discuss cash-flow assumptions, coverage, valuation conflicts and sector proxies. '
                         'Cite the applicable ID when discussing those facts and explicitly distinguish assumptions from filings. '
                         'These reports are neither new corroborations nor substitutes for missing comparable metrics or prospective performance.')
+            guard_keep=cited_ids(latest)|fresh_ids
+            contexts={role:fit_budget(context,guard_keep) for role,context in contexts.items()}
             with ThreadPoolExecutor(max_workers=2) as pool:
                 futures={role:pool.submit(model,role,phase,contexts[role],schema,deadline) for role in ('A','B')}
                 outputs={role:validate_agent(futures[role].result(),role,phase,
@@ -457,6 +509,7 @@ def run(pair,root,model,*,day,max_rounds=2,wall_seconds=125,client=None,clock=ti
                     if record and record['id'] not in evidence:
                         evidence[record['id']]=record;new.append(record['id'])
             seal(root/('retrieval-round-'+str(round_number)+'.json'),dict(new_evidence_ids=new,failures=client.failures))
+            fresh_ids=set(new)
             if not new:
                 if round_number == 0:
                     # Both initial drafts must still receive a sealed-peer critique
@@ -508,6 +561,9 @@ def run(pair,root,model,*,day,max_rounds=2,wall_seconds=125,client=None,clock=ti
                 'observation and recent Treasury or ETF evidence in cross_market_assessment. '
                 'VOO specifically requires its own cross:B:VOO and recent independent macro:B:FRED evidence. '
                 'Skip unsupported ETFs.')
+        judge_keep=fresh_ids|{i for entry in transcript for output in entry['outputs'].values()
+            for claim in output['claims'] for i in claim['evidence_ids']}
+        context=fit_budget(context,judge_keep)
         judgment=model('JUDGE','adjudicate',context,judge_schema,deadline)
         seal(root/'adjudication-model.json',judgment)
         judgment=adjudicate(judgment,evidence,pair=pair)

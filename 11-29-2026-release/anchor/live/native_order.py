@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from hashlib import sha256
 import json
+import re
 import sqlite3
 from uuid import NAMESPACE_URL, uuid5
 
@@ -18,6 +19,21 @@ from sale_credit import sale_credit_proof, settled_order_cap
 from trade_window import OutsideQuantWindow, quant_window_open
 from paper_forward import CORE, ET, FROZEN_SHA, TRACKS, authorize_equity_side, cents, fresh, identity, shares, timestamp
 
+# 2026-11-30: a failure before anything reaches the broker (state REJECTED_BEFORE_SUBMIT, no broker id)
+# may be retried later the same day under a new reference: at most MAX_ATTEMPTS per order id, spaced
+# RETRY_AFTER apart. Anything that may have reached the broker is never retried.
+MAX_ATTEMPTS = 3
+RETRY_AFTER_SECONDS = 15 * 60
+IDENTITY_KEYS = ('id', 'symbol', 'side', 'book')
+ATTEMPTS_SQL = """CREATE TABLE IF NOT EXISTS native_attempts (
+    ref TEXT PRIMARY KEY, order_id TEXT NOT NULL, failed_at TEXT NOT NULL, error_type TEXT NOT NULL, reason TEXT NOT NULL)"""
+
+
+def clean_rejection(state, broker_id):
+    return state == 'REJECTED_BEFORE_SUBMIT' and broker_id is None
+
+
+SAFE_REASON = re.compile(r'[a-z]+(?:_[a-z0-9]+)+(?::[A-Za-z0-9._\-]{1,40}){0,2}')
 TERMINAL = ('filled', 'canceled', 'cancelled', 'rejected', 'failed', 'expired', 'voided', 'partially_filled_rest_cancelled')
 
 
@@ -144,7 +160,8 @@ def execute(path, broker, write_call, decision, refresh_decision, *, now=lambda:
         raise ValueError('write_account_binding_changed')
     account = broker.account
     params, row = order_payload(order, account)
-    ref = str(uuid5(NAMESPACE_URL, ':'.join((broker.expected_account_hash, day, identity(order['id'])))))
+    base_ref = str(uuid5(NAMESPACE_URL, ':'.join((broker.expected_account_hash, day, identity(order['id'])))))
+    ref = base_ref
     with closing(sqlite3.connect(path)) as db:
         db.executescript('''
             CREATE TABLE IF NOT EXISTS native_intents (
@@ -156,11 +173,27 @@ def execute(path, broker, write_call, decision, refresh_decision, *, now=lambda:
         fills = set()
         with db:
             db.execute('BEGIN IMMEDIATE')
-            existing = db.execute('SELECT state, order_json FROM native_intents WHERE ref = ?', (ref,)).fetchone()
+            db.execute(ATTEMPTS_SQL)
+            existing = db.execute('SELECT state, order_json, broker_id FROM native_intents WHERE ref = ?', (ref,)).fetchone()
             if existing:
-                if json.loads(existing[1]) != order:
+                prior = db.execute("SELECT state, broker_id FROM native_intents WHERE json_extract(order_json,'$.id') = ?",
+                                   (order['id'],)).fetchall()
+                stored = json.loads(existing[1])
+                # 2026-12-01: a retry is re-planned at new prices, so its budget may differ from the first
+                # attempt's. Only the identity must match, and only while nothing earlier reached the broker.
+                if stored != order and not (all(clean_rejection(*row) for row in prior)
+                                            and all(stored.get(k) == order.get(k) for k in IDENTITY_KEYS)):
                     raise ValueError('intent_order_changed')
-                return existing[0]
+                if not all(clean_rejection(*row) for row in prior):
+                    return existing[0] if not clean_rejection(existing[0], existing[2]) else next(
+                        row[0] for row in prior if not clean_rejection(*row))
+                if len(prior) >= MAX_ATTEMPTS:
+                    return 'REJECTED_BEFORE_SUBMIT'
+                # Retry under a new reference: nothing with the earlier references ever reached the broker.
+                ref = str(uuid5(NAMESPACE_URL, ':'.join((broker.expected_account_hash, day,
+                                                         identity(order['id']) + f'#retry{len(prior)}'))))
+                if db.execute('SELECT 1 FROM native_intents WHERE ref = ?', (ref,)).fetchone():
+                    raise ValueError('retry_reference_collision')
             if db.execute("SELECT 1 FROM native_intents WHERE state NOT IN ('REJECTED_BEFORE_SUBMIT','FILLED','CANCELED','REJECTED')").fetchone():
                 return 'WAIT_UNRESOLVED_INTENT'
             ledgers = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -187,9 +220,12 @@ def execute(path, broker, write_call, decision, refresh_decision, *, now=lambda:
                 raise ValueError('pre_submit_fill_application_changed')
             if check_order(revised, after, broker.expected_account_hash, now(), db=db) != day:
                 raise ValueError('pre_submit_session_changed')
-        except Exception:
+        except Exception as exc:
             with db:
                 db.execute("UPDATE native_intents SET state = 'REJECTED_BEFORE_SUBMIT' WHERE ref = ?", (ref,))
+                db.execute('INSERT OR REPLACE INTO native_attempts VALUES (?,?,?,?,?)',
+                           (ref, order['id'], datetime.now(timezone.utc).isoformat(), type(exc).__name__,
+                            str(exc) if SAFE_REASON.fullmatch(str(exc)) else type(exc).__name__))
             raise
         with db:
             db.execute("UPDATE native_intents SET state = 'SUBMITTING' WHERE ref = ?", (ref,))

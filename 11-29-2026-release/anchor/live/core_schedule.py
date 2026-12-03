@@ -28,11 +28,29 @@ def weekly_sessions(day):
     return first, second
 
 
-def core_window_open(now):
+# 用户 2026-11-28 指定（R32）：每周两笔定投各提前到"前一个交易日收盘前 5 分钟"买入。
+# 常规日 15:55；前一日是半日市时为 12:55。买入日、金额、拆分、VOO/SMH/QQQ 比例与冷却规则不变。
+CORE_LEAD = timedelta(minutes=5)
+
+
+def core_slot(now):
+    """Return the scheduled weekly session funded by a buy in this minute, else None."""
     if now.utcoffset() is None:
         raise ValueError('timezone_required')
     now = now.astimezone(ET)
-    return (now.hour, now.minute) == (11, 0) and now.date() in weekly_sessions(now.date())
+    cal = exchange_calendars.get_calendar('XNYS')
+    day = now.date().isoformat()
+    if not cal.is_session(day):
+        return None
+    slot = cal.session_close(day).to_pydatetime().astimezone(ET) - CORE_LEAD
+    if (now.date(), now.hour, now.minute) != (slot.date(), slot.hour, slot.minute):
+        return None
+    target = cal.next_session(day).date()
+    return target if target in weekly_sessions(target) else None
+
+
+def core_window_open(now):
+    return core_slot(now) is not None
 
 
 def source_capacity(books, broker, source):
@@ -84,7 +102,8 @@ def core_batches(db, books, broker, now, weights, *, state=None, policy=None, qq
         return {}
     if sum(Decimal(x) for x in weights.values()) != 1 or set(weights) != {'VOO', 'SMH'}:
         raise ValueError('invalid_core_mode_weights')
-    weekly = core_window_open(now)
+    target = core_slot(now)
+    weekly = target is not None
     dividend = source_capacity(books, broker, 'DIVIDEND')
     if not weekly and dividend < 100:
         return {}
@@ -94,16 +113,16 @@ def core_batches(db, books, broker, now, weights, *, state=None, policy=None, qq
     with db:
         db.execute('BEGIN IMMEDIATE')
         if weekly:
-            first, _ = weekly_sessions(day)
+            first, _ = weekly_sessions(target)
             # Either scheduled session can initialize a missing weekly budget.
             # Persist once so a restart cannot allocate the cash again.
-            if first == day or not db.execute(
+            if first == target or not db.execute(
                     "SELECT 1 FROM anchor_core_weeks WHERE first_day=?", (first.isoformat(),)).fetchone():
                 db.execute('INSERT OR IGNORE INTO anchor_core_weeks VALUES (?,?)',
                            (first.isoformat(), source_capacity(books, broker, 'WEEKLY')))
             row = db.execute('SELECT budget FROM anchor_core_weeks WHERE first_day=?', (first.isoformat(),)).fetchone()
             if row:
-                budget = row[0] // 2 + (row[0] % 2 if day != first else 0)
+                budget = row[0] // 2 + (row[0] % 2 if target != first else 0)
                 batch['WEEKLY'] = min(budget, source_capacity(books, broker, 'WEEKLY'))
         if dividend >= 100:
             batch['DIVIDEND'] = dividend

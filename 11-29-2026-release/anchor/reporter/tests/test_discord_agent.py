@@ -83,8 +83,9 @@ def test_prior_day_context_only_for_ab(tmp_path):
     assert result['adjudication'] is not None and p==saved
     assert result['automatic_trading'] is False and result['requests']==0
     assert len(contexts)==5 # same A/B + revision + judge, zero extra E model calls
-    for role, _, context in contexts:
-        assert ('community_reference' in context) == (role in ('A','B'))
+    for role, phase, context in contexts:
+        # Community context decides what to verify in round 0 only; revisions stay short.
+        assert ('community_reference' in context) == (role in ('A','B') and phase=='initial')
         assert 'AGENT_E' not in context.get('sources',{})
     assert read_seal(tmp_path/'debate/e-evidence.json')['payload']==rows
     assert result['e_evidence_ids']==[rows[0]['id']]
