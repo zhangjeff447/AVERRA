@@ -1,13 +1,24 @@
 """Classify completed account cash events without guessing from balance changes."""
 from collections import defaultdict
 from decimal import Decimal
+from os import getenv
 
 import exchange_calendars
 
 from paper_forward import CORE, ET, identity, shares, timestamp
 
-THRESHOLD = {'DEFENSIVE': Decimal(300), 'RECOVERY': Decimal(300),
-             'RISK_ON': Decimal(350), 'STRONG_BULL': Decimal(350)}
+CORE_REGIMES = ('DEFENSIVE', 'RECOVERY', 'RISK_ON', 'STRONG_BULL')
+
+
+def core_funding_limit(regime):
+    key = 'ANCHOR_CORE_LIMIT_' + regime
+    value = getenv(key)
+    if value is None or not value.strip():
+        raise ValueError('missing_core_funding_limit:' + key)
+    limit = shares(value)
+    if limit.quantize(Decimal('.01')) != limit:
+        raise ValueError('invalid_core_funding_limit:' + key)
+    return limit
 
 
 def allocate_cash_events(events, *, since, now, regimes, quant_symbols, tagged=False, opening_month=None):
@@ -48,10 +59,10 @@ def allocate_cash_events(events, *, since, now, regimes, quant_symbols, tagged=F
                 session = cal.date_to_session(day, direction='next')
                 prior = cal.previous_session(session).date().isoformat()
                 state = regimes.get(prior)
-                if state not in THRESHOLD:
+                if state not in CORE_REGIMES:
                     raise ValueError('missing_regime_at_first_monthly_deposit')
                 states[month] = state
-            threshold = THRESHOLD[states[month]]
+            threshold = core_funding_limit(states[month])
             before = paid[month]
             paid[month] += amount
             quant = max(Decimal(0), paid[month]-threshold) - max(Decimal(0), before-threshold)

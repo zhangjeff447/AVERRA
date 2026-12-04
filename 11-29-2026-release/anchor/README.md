@@ -1,69 +1,72 @@
 # Anchor v2.0.1
 
-Anchor 是一个在 Robinhood limited margin 账户（策略限制使用自有资金）上运行的组合 Agent，由"核心 ETF 定投"和"量化动量"两部分组成。本目录是它的源码、待上线更新、测试，以及配套的研究记录（见 `../research/`）。
+Anchor is a portfolio agent with two separately accounted sleeves. The core sleeve buys ETFs on a regular schedule. The quantitative sleeve trades a rules-based equity momentum strategy. The Robinhood integration uses verified unleveraged buying power and tracks each sleeve's funding independently.
 
-> 个人项目，仅供研究参考，不构成投资建议。仓库中不包含任何账户、凭证、个人信息或实盘状态数据。
+## Configure your allocation
 
-## 规则一览（冻结，所有改动都要过 `../research/` 里的检验流程）
+Choose a monthly core ETF funding limit for each market regime. New deposits fund the core sleeve up to that month's limit, and any excess funds the quantitative sleeve. The regime is set using the information available at the first deposit of the month.
 
-**核心部分**
-- 每周两笔定投：第一笔对应本周第一个交易日，第二笔对应最后一个交易日。当前下单时间为"前一交易日收盘前 5 分钟"（半日市 12:55）。
-- 每月新入金先给核心（一般 $300，牛市 $350），其余给量化；牛市月份把量化部分闲置现金按规则回流核心。
-- 新入核心的钱，50% 买 QQQ，其余按市场状态在 VOO/SMH 之间分配；QQQ 有冷却期。
+Set the following environment variables for the Anchor service in your own deployment. On macOS, add them under `EnvironmentVariables` in the service's LaunchAgent. Each takes a nonnegative USD amount, with up to two decimal places. There are no preset dollar amounts in the public deployment.
 
-**量化部分**
-- 名单：上一年最后一个交易日按 20 日成交额选出的前 100 只（每年冻结一次，见 `pending-updates/anchor-annual-universe-*`）。
-- 资格：收盘 > 50 日线 > 200 日线，且动量分数为正（6−1 与 12−1 月动量的平均）。
-- 每月第一个交易日选前 5 只；单只 ≤ 20%；按 64 天协方差把组合波动控制在年化 25%。
-- 前一交易日 VIX ≥ 30 或 VXN ≥ 35 时不新买；开盘跳空 ≥ 7% 不买，3–7% 需确认。
-- 持有的股票前一日收盘跌破 200 日线 → 次日卖出，且当月不再买回。
-- 量化部分自高点回撤 10% → 全部卖出并暂停；至少 30 个交易日、市场连续 5 天走好后，按 50% → 75% → 100% 分段恢复。
-- 下单时间：美东 10:00–16:00。
-
-## 目录
-| 目录 | 内容 |
+| Regime | Environment variable |
 |---|---|
-| `live/` | 当前实盘版本的 Anchor 代码（`quant_plan`、`native_order`、`anchor_cycle`、`live_service` 等） |
-| `runtime/` | Anchor 依赖的底层 ETF Agent 运行库（券商读写适配、策略 B、恢复与通知） |
-| `pending-updates/` | 历史候选与安装参考；当前已安装实现以 live/ 为准，每个都有 `00-先读我.md`、候选代码、测试、`verify.py`、`install.py` |
-| `tests/` | 离线测试套件（verify.py 会把它与候选代码组合运行） |
-| `reporter/` | 每日研究报告：多 Agent 证据辩论 + LLM 裁判，只出报告，不碰下单（见下文） |
+| Defensive | `ANCHOR_CORE_LIMIT_DEFENSIVE` |
+| Recovery | `ANCHOR_CORE_LIMIT_RECOVERY` |
+| Risk-on | `ANCHOR_CORE_LIMIT_RISK_ON` |
+| Strong bull | `ANCHOR_CORE_LIMIT_STRONG_BULL` |
 
-## 每日研究辩论（只出报告）
-每个交易日收盘前，`reporter/` 对 QQQ / SMH / VOO 跑一轮有边界的多 Agent 辩论，结果只进报告，与下单完全隔离：
-- **Agent A · 技术面**：价格、趋势、支撑突破与追高风险。
-- **Agent B · 估值**：情景估值、宏观、成分股财务与官方事件。
-- **Agent C · 预测市场**：Polymarket 盘口里的事件预期（需通过点差、深度、时效检查）。
-- **Agent D · KiT 模型**：K 线模型给出未来 20 个交易日的波动与回撤判断，只作风险意见。
-- **Judge**：LLM-as-a-Judge 读完两轮辩论后逐条裁决。
+For example, if you want **85% of your planned monthly contribution** to go to core ETFs in a strong bull market, set the strong-bull limit to 85% of your own planned amount. The setting is a dollar limit, so the realized split can differ if your deposits vary. Choose these limits before funding a new deployment. Keep your limits consistent when replaying an existing ledger.
 
-机制：结构化输出（JSON Schema）；每条结论必须引用证据 ID；证据不足判"待定"；不能只凭单一模型或预测市场下结论；模型调用次数和时间都有上限；会话禁用工具、文件、网络和下单。
+## Strategy
 
-## 安全设计
-- 凭证只放在本机不入库的文件里（`.gitignore` 已排除）；代码在读取前检查文件权限。
-- 下单前校验：冻结策略指纹、账户指纹、决策新鲜度、券商快照完整性、无未决订单/审批。
-- 发布流程：候选 → 离线测试 → 备份 → 休市时切换服务 → 刷新发布清单和守护者副本；装错顺序或基线不符会被安装程序拒绝。
-- 研究只读；期权仅研究，不接实盘。
+### Core ETFs
 
-## 预期（诚实版）
-复刻回测（2018–2026）年化 21.9%，但噪声区间约 9%–36%，最大回撤可能到 −40%；考虑过拟合，按年化约 11% 预期（见 R31、R35、R36）。
+- Buy QQQ, VOO, and SMH using R41 continuous allocation. Relative strength, trend and semiconductor volatility from the previous completed session adjust each new purchase. In a strong bull regime with neutral adjustment signals, the starting split within the ETF sleeve is approximately 10% QQQ, 4.5% VOO, and 85.5% SMH. Holding floors can change the final plan outside the defensive regime.
+- Invest the weekly core budget in two installments tied to the first and last sessions of the week. Each order window opens five minutes before the preceding exchange session's close, including 12:55 p.m. ET on a 1:00 p.m. early close.
+- Buy only within the core sleeve. Reinvest eligible dividends and apply the existing rules for transfers of unused quantitative cash. If the R41 input data is incomplete, core orders wait for verified completed-session data.
 
+### Quantitative equities
 
-## v2.0.1 · 2026-12-03 实盘源码同步
+- Freeze an annual universe of 100 liquid stocks based on trailing 20-session dollar volume. Rank eligible stocks monthly by momentum and select up to five. The base weight is capped at 20% per stock, with exposure scaled against a 25% annualized volatility target using 64 sessions of covariance data.
+- Require the close to be above the 50-day average, the 50-day average to be above the 200-day average, and the momentum score to be positive. VIX of at least 30 or VXN of at least 35 at the prior close blocks new purchases. A downside opening gap of at least 7% blocks entry. A downside gap of 3% to less than 7% requires confirmation.
+- Exit below the 200-day average and prevent re-entry in the same month. The quantitative sleeve's 10% drawdown rule pauses the strategy and calls for liquidation. Recovery is staged at 50%, 75%, and 100% after the cooldown and recovery conditions are met.
+- Quantitative order execution is limited to 10:00 a.m. ET through the regular session close. Eligible same-day sale proceeds can be reused under the selective T+0 rules.
 
-本次同步包含已运行的前一交易日收盘前五分钟核心定投、年度名单、200日线退出后的当月禁入、订单重试与新报价重算、券商成交对账及收盘风险检查点修复。收盘读取独立核对现金和成交，估值使用指定交易日的已完成收盘价。已通过正式依赖的 266 项离线测试，并验证恢复后的盘中循环。
+## Historical backtest example
 
-资金扫描在交易日美东 09:30、12:00、14:00 运行，输出账户现金与内部账本差异。外部转账历史缺失时记录待核对。核心周预算一次锁定、两次各取一半，执行金额还受核心账本和可用资金约束。本机一次性预算授权与个人账户状态保留在本机。
+The example uses **$400 per month**, with **$300 for core ETFs in defensive or recovery regimes and $350 in risk-on or strong bull regimes**. The remaining $100 or $50 funds the quantitative sleeve. These are example inputs.
 
-cash-check/ 提供当前只读资金检查源码，部署时需配置项目目录和当地调度。后续自然收盘对账需要按实际运行记录验证。
+**Period:** January 2, 2018 to October 30, 2026. Each benchmark invests 100% in its named ETF on the same cash-flow dates and for the same dollar amounts as the Anchor row in its comparison. The simulations use dividend-adjusted daily closes as execution proxies and a 0.50% modeled purchase cost. Maximum drawdown is measured on a daily return series adjusted for contributions. The combined example uses a fixed quantitative simulation and excludes cross-sleeve sweeps and taxes.
 
-### 购买力与账本
+| Comparison | Strategy | Total contributed | Final value (FV) | Maximum drawdown |
+|---|---|---:|---:|---:|
+| ETF sleeve only | Anchor R41 | $34,650 | $134,831.68 | 40.39% |
+| ETF sleeve only | QQQ DCA | $34,650 | $82,279.57 | 35.16% |
+| ETF sleeve only | SPY DCA | $34,650 | $69,708.45 | 33.73% |
+| Full portfolio | Anchor R41 + quantitative sleeve | $42,400 | $159,529.17 | 34.68% |
+| Full portfolio | QQQ DCA | $42,400 | $101,224.06 | 35.17% |
+| Full portfolio | SPY DCA | $42,400 | $85,635.53 | 33.73% |
 
-下单和提交前复核使用券商实时无杠杆购买力，并保留 $0.25。核心 ETF 和量化各自使用本账资金。购买力增加不会自动增加任一账本，未分配金额继续留待核对。量化原有的选择性 T+0 仍按可核对的卖出记录和额度检查。
+The R41 allocation was selected after comparing many candidates on historical data, which creates a risk of overfitting. Returns and drawdowns may vary materially across periods and with actual execution prices, costs, cash flows, and market conditions. These results are simulated and should not be read as a forecast of live performance.
 
+## Research reports and options
 
-### R41 核心 ETF 连续配比
+The end-of-session reporter runs a bounded evidence review for QQQ, VOO, and SMH. Agent A reviews technicals, Agent B reviews valuation and fundamentals, Agent C reviews qualified prediction-market data, and Agent D reviews KiT volatility and drawdown signals. A judge cites evidence and marks unsupported conclusions as inconclusive. The report runs separately from order execution.
 
-核心定投使用 QQQ、VOO 和 SMH。每次买入按上一完整交易日的相对强弱、均线趋势和半导体波动重新计算配比。沿用周预算、交易所日历和非防御持仓下限。若缺少已完成行情，核心等待有效数据，量化按原逻辑执行。
+**Options research is ongoing**, including 0DTE signals, historical bid/ask data, execution costs, and small-account constraints. The live strategy covers equity and ETF orders.
 
-收盘风险检查的日线请求以交易所实际收盘时间为截止，兼容半日市，并适配 SIP 延迟权限。日常估值仍要求同日收盘数据。R41 与收盘修复已经通过 283 项正式依赖离线测试。
+## Project layout and operation
+
+| Path | Purpose |
+|---|---|
+| `live/` | Anchor execution, data inputs, cash accounting, and risk checks |
+| `runtime/` | Shared broker adapter, market-regime logic, and supporting runtime |
+| `cash-check/` | Read-only reconciliation of purchasing power and internal cash ledgers |
+| `tests/` | Offline tests |
+| `pending-updates/` | Archived candidates and installation references |
+| `reporter/` | Report-only research workflow |
+| [Research archive](../research/) | Historical experiments and research notes |
+
+Before sending orders, Anchor verifies release integrity, account identity, input freshness, broker data completeness, and unresolved orders or approvals. Core and quantitative cash are accounted for separately, and the order path retains a $0.25 buffer. The closing risk checkpoint requests completed bars through the exchange's actual close. Live credentials and account state stay local.
+
+R41 and the closing-data fix passed 283 offline tests in the live release. The public package also includes six tests for user-selected core funding limits.
