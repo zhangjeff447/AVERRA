@@ -38,7 +38,10 @@ def folded(db, at):
     ids, outside_symbols = set(), set()
     if not _exists(db, TABLE):
         return positions, cash, ids, outside_symbols
-    rows = db.execute(f'SELECT recorded_at,positions_json,cash_json,fill_ids_json FROM {TABLE} ORDER BY seq').fetchall()
+    owner_rows = ''
+    if _exists(db, 'anchor_owner_cash_allocations'):
+        owner_rows = ' WHERE seq NOT IN (SELECT manual_adjustment_seq FROM anchor_owner_cash_allocations)'
+    rows = db.execute(f'SELECT recorded_at,positions_json,cash_json,fill_ids_json FROM {TABLE}{owner_rows} ORDER BY seq').fetchall()
     for recorded_at, raw_positions, raw_cash, raw_ids in rows:
         if timestamp(recorded_at) > at:
             continue

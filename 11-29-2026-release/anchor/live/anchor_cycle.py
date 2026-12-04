@@ -187,6 +187,8 @@ def _cycle(path, broker, opening, frame, policy, *, writer, isolate_unattributed
                 chosen = quant
             else:
                 chosen = core if core['decisions'] else quant
+            if core['reason'] == 'WAIT_CORE_R41_INPUTS':
+                chosen['core_status'] = core['reason']
             if writer is not None and quant['reason'] == 'ENTRIES':
                 chosen['quant_entry_observation'] = {
                     'at': at.isoformat(),
@@ -201,7 +203,7 @@ def _cycle(path, broker, opening, frame, policy, *, writer, isolate_unattributed
             return chosen
 
         plan = make_plan(snapshot)
-        unallocated = {k: plan[k] for k in ('unallocated_cash_cents', 'manual_overlay') if k in plan}
+        unallocated = {k: plan[k] for k in ('unallocated_cash_cents', 'manual_overlay', 'core_status') if k in plan}
         if 'quant_entry_observation' in plan:
             unallocated['quant_entry_observation'] = plan['quant_entry_observation']
         if 'quant_observation' in plan:

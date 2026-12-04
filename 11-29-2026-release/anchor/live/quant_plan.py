@@ -12,7 +12,6 @@ from paper_forward import CORE, ET, FROZEN_SHA, TRACKS, cents, fresh, identity, 
 from sale_credit import booked_order_cap, sale_credit_proof
 from trade_window import quant_window_open
 
-
 def target_shares(basket, daily_close, official_open, *, calendar, prior, nav_cents, stage, cost_bps):
     """Use the frozen 64-session covariance and 25% annual volatility budget."""
     if not basket:
@@ -226,9 +225,19 @@ def core_plan(frame, books, broker, now, policy, db):
     fresh(timestamp(broker['as_of']), now)
     if books['account_hash'] != broker['account_hash']:
         raise ValueError('book_account_mismatch')
-    weights = policy['states'][frame['regime']]['new_core_cash']
-    budgets = core_batches(db, books, broker, now, weights, state=frame['regime'], policy=policy,
-                           qqq_share=ANCHOR_POLICY['qqq_share_of_new_core_cash'])
+    regime = frame['regime']
+    allocation = frame.get('core_r41')
+    if not allocation or allocation.get('known_through') != prior:
+        return {'reason': 'WAIT_CORE_R41_INPUTS', 'decisions': []}
+    qqq = shares(allocation['qqq_share'])
+    smh = shares(allocation['smh_share'])
+    if not Decimal('.05') <= qqq <= Decimal('.60') or not Decimal('.05') <= smh <= Decimal('.95'):
+        raise ValueError('invalid_core_r41_weights')
+    weights = {'VOO': 1 - smh, 'SMH': smh}
+    if regime == 'DEFENSIVE':
+        policy = dict(policy, core_floor={'VOO': '0', 'SMH': '0'})
+    budgets = core_batches(db, books, broker, now, weights, state=regime, policy=policy,
+                           qqq_share=qqq)
     minimum = int(shares(policy['execution']['minimum_notional']) * 100)
     orders = []
     for source in ('DIVIDEND', 'WEEKLY'):
@@ -237,7 +246,7 @@ def core_plan(frame, books, broker, now, policy, db):
             if minimum <= budget <= capacity:
                 verify_quote(broker['quotes'][symbol], now)
                 order = dict(id=f'{batch_id(now, source)}:{symbol}', book='CORE', side='BUY', symbol=symbol,
-                             budget_cents=budget, core_source=source)
+                             budget_cents=budget, core_source=source, core_regime=regime)
                 orders.append(dict(order=order, books=books, strategy_sha256=FROZEN_SHA,
                                    funding_mode=TRACKS[0], signal_through=prior))
     return {'reason': 'CORE_BUY' if orders else 'CORE_CASH_BELOW_MINIMUM', 'decisions': orders}

@@ -1,6 +1,13 @@
 """Send one queued fill through the configured Telegram sender, at most once."""
 from contextlib import closing
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+import json
 import sqlite3
+
+from paper_forward import ET
+
+CORE_MODES = {'DEFENSIVE': '防御', 'RECOVERY': '恢复', 'RISK_ON': '进攻', 'STRONG_BULL': '强牛'}
 
 
 def bind_telegram_sender(broker):
@@ -11,7 +18,46 @@ def bind_telegram_sender(broker):
     return lambda text: send(text, broker.adapter)
 
 
-def deliver_fill(path, fill_id, send):
+def core_fill_batch(db, fill_id, now):
+    """Wait until the slot and its submitted orders are finished, then collect unsent fills."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='native_intents'").fetchone():
+        return None
+    row = db.execute('''SELECT n.order_json FROM etf_fills f JOIN native_intents n ON n.ref=f.intent_id
+                        WHERE f.id=?''', (fill_id,)).fetchone()
+    if not row:
+        return None
+    order = json.loads(row[0])
+    if order.get('book') != 'CORE' or 'core_regime' not in order:
+        return None
+    batch = order['id'].rsplit(':', 1)[0]
+    slot = batch.rsplit(':', 1)[0]
+    began = datetime.fromisoformat(slot).replace(tzinfo=ET)
+    if now < began + timedelta(minutes=1):
+        return 'WAIT_BATCH'
+    prefix = slot + ':%'
+    if db.execute('''SELECT 1 FROM native_intents WHERE json_extract(order_json,'$.id') LIKE ?
+                     AND state NOT IN ('FILLED','CANCELED','REJECTED','REJECTED_BEFORE_SUBMIT')''', (prefix,)).fetchone():
+        return 'WAIT_BATCH'
+    rows = db.execute('''SELECT f.id, i.symbol, f.quantity, f.gross, f.fees, json_extract(n.order_json,'$.core_source')
+        FROM etf_fills f JOIN native_intents n ON n.ref=f.intent_id JOIN etf_intents i ON i.id=f.intent_id
+        JOIN anchor_fill_outbox o ON o.fill_id=f.id
+        WHERE json_extract(n.order_json,'$.id') LIKE ? AND o.status='PENDING' ORDER BY f.executed_at, f.id''',
+        (prefix,)).fetchall()
+    amounts = {}
+    for _, symbol, quantity, gross, fees, _ in rows:
+        q, g, f = amounts.get(symbol, (Decimal(0), Decimal(0), Decimal(0)))
+        amounts[symbol] = q + Decimal(quantity), g + Decimal(gross), f + Decimal(fees)
+    mode = CORE_MODES.get(order['core_regime'], '待确认')
+    sources = {row[5] for row in rows}
+    title = '定投和分红再投' if len(sources) > 1 else '分红再投' if sources == {'DIVIDEND'} else '定投'
+    lines = [f'ETF 成交｜{title} · {mode}模式 · {began:%H:%M} ET']
+    lines.extend(f'买入 {symbol} ${gross:.2f} · 成交均价 ${gross / quantity:.2f}'
+                 for symbol, (quantity, gross, _) in amounts.items())
+    lines.append(f'总成本 ${sum(gross + fees for _, gross, fees in amounts.values()):.2f}')
+    return [row[0] for row in rows], '\n'.join(lines)
+
+
+def deliver_fill(path, fill_id, send, *, now=None):
     with closing(sqlite3.connect(path)) as db:
         with db:
             db.execute('BEGIN IMMEDIATE')
@@ -21,7 +67,11 @@ def deliver_fill(path, fill_id, send):
             body, previous = row
             if previous != 'PENDING':
                 return previous
-            db.execute("UPDATE anchor_fill_outbox SET status = 'SENDING' WHERE fill_id = ?", (fill_id,))
+            batch = core_fill_batch(db, fill_id, now or datetime.now(timezone.utc))
+            if batch == 'WAIT_BATCH':
+                return batch
+            ids, body = batch if batch else ([fill_id], body)
+            db.executemany("UPDATE anchor_fill_outbox SET status = 'SENDING' WHERE fill_id = ?", [(key,) for key in ids])
         state, message_id = 'UNKNOWN', None
         try:
             result = send(body)
@@ -34,8 +84,8 @@ def deliver_fill(path, fill_id, send):
             # A request that timed out may already have been delivered.
             pass
         with db:
-            db.execute('UPDATE anchor_fill_outbox SET status = ?, message_id = ? WHERE fill_id = ?',
-                       (state, message_id, fill_id))
+            db.executemany('UPDATE anchor_fill_outbox SET status = ?, message_id = ? WHERE fill_id = ?',
+                           [(state, message_id, key) for key in ids])
         return state
 
 

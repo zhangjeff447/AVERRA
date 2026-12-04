@@ -86,7 +86,8 @@ def closing_marks(day, symbols, now):
     if not symbols:
         return {}
     start = datetime.fromisoformat(day).replace(tzinfo=ET)
-    end = min(now, start + timedelta(days=1, seconds=-1))
+    close = exchange_calendars.get_calendar('XNYS').session_close(day).to_pydatetime().astimezone(ET)
+    end = min(now, close)
     marks = {}
     # The user's own (OUTSIDE) symbols may lack bars; only QUANT symbols are required later.
     for batch in ([sorted(symbols)] + [[s] for s in sorted(symbols)]):

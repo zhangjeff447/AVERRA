@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from io import StringIO
 import json
+from math import tanh
 from pathlib import Path
 import sys
 from urllib.parse import urlencode
@@ -203,6 +204,37 @@ def monthly_rollover(cutoff, year, cal):
                 roster_year=year,roster_exclusions=excluded)
 
 
+def r41_weights(bars, sessions, regime):
+    """Frozen R41 candidate 1438. SMH is a fraction of the cash left after QQQ."""
+    mode, base_smh = {'DEFENSIVE': (-1, .30), 'RECOVERY': (1, .50),
+                      'RISK_ON': (.5, .70), 'STRONG_BULL': (-1, .90)}[regime]
+    close = {s: pd.Series([float(bars[s][d]['c']) for d in sessions]) for s in ('QQQ', 'VOO', 'SMH')}
+    relative = close['SMH'] / close['VOO']
+    qqq = close['QQQ'] / close['VOO']
+    strength = (.5 * tanh(8 * (relative.iloc[-1] / relative.iloc[-22] - 1))
+                + .5 * tanh(5 * (relative.iloc[-1] / relative.iloc[-200:].mean() - 1)))
+    vol = close['SMH'].pct_change().rolling(20).std().iloc[-252:]
+    normal_vol = vol.median()
+    if vol.isna().any() or not normal_vol > 0:
+        raise ValueError('core_r41_volatility_unavailable')
+    drawdown = 1 - close['SMH'].iloc[-1] / close['SMH'].iloc[-63:].max()
+    risk = tanh(max(0., vol.iloc[-1] / normal_vol - 1)) * tanh(5 * drawdown)
+    qqq_share = .20 + .10 * mode + .10 * tanh(8 * (qqq.iloc[-1] / qqq.iloc[-64] - 1))
+    smh_share = base_smh + .225 + .30 * strength - .10 * risk
+    return dict(known_through=sessions[-1], qqq_share=str(min(.60, max(.05, qqq_share))),
+                smh_share=str(min(.95, max(.05, smh_share))))
+
+
+def fetch_r41_weights(cal, prior, regime):
+    sessions = cal.sessions_window(prior, -272).strftime('%Y-%m-%d').tolist()[-272:]
+    if len(sessions) != 272 or sessions[-1] != prior:
+        raise ValueError('core_r41_history_unavailable')
+    begin = datetime.fromisoformat(sessions[0]).replace(tzinfo=ET)
+    symbols = ('QQQ', 'VOO', 'SMH')
+    rows, digests = alpaca_pages(symbols, begin, cal.session_close(prior).to_pydatetime(), adjustment='all')
+    return r41_weights(completed_bars(rows, symbols, sessions), sessions, regime), digests
+
+
 def fetch_inputs(day, monthly, now):
     if now.utcoffset() is None:
         raise ValueError('timezone_required')
@@ -235,15 +267,20 @@ def fetch_inputs(day, monthly, now):
             break
         recovery_streak += 1
     volatility, hashes, stress, unavailable = volatility_state(prior)
+    try:
+        core_r41, core_hashes = fetch_r41_weights(cal, prior, states[prior].state)
+    except (OSError, ValueError, KeyError, TypeError):
+        core_r41, core_hashes = None, []
     return dict(session=day, known_through=prior, strategy_sha256=FROZEN_SHA,
                 fetched_at=datetime.now(timezone.utc).isoformat(), prior_state=states[prior].state,
                 regime=states[prior].state, regimes_by_close={d: r.state for d,r in states.items()},
                 stress=stress, volatility=volatility, volatility_unavailable=unavailable,
                 recovery_streak=recovery_streak,
+                core_r41=core_r41,
                 basket=monthly['selected'], market={symbol: dict(previous_close=rows[symbol][prior]['c'],
                     ma200=sum(rows[symbol][day]['c'] for day in sessions[-200:])/200) for symbol in basket},
                 daily_close={symbol: {s: row['c'] for s,row in series.items()} for symbol,series in rows.items()},
-                source_digests=dict(qqq=raw_hash, stocks=split_hash, volatility=hashes,
+                source_digests=dict(qqq=raw_hash, stocks=split_hash, volatility=hashes, core_r41=core_hashes,
                                     monthly=monthly.get('source_digests')))
 
 

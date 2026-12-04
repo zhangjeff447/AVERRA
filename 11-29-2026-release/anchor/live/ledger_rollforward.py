@@ -8,7 +8,24 @@ from etf.calendar import settlement_day
 from cash_flow import allocate_cash_events
 from cash_receipts import opening_month
 from monthly_sweep import sweep_credits
-from paper_forward import CORE, ET, authorize_equity_side, shares, timestamp
+from paper_forward import CORE, ET, authorize_equity_side, cents, shares, timestamp
+
+
+def owner_cash_credits(db, since, now):
+    """Apply audited owner assignments at their effective time, before any subsequent fills."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='anchor_owner_cash_allocations'").fetchone():
+        return []
+    rows = db.execute('''SELECT a.at, a.book, a.amount_cents, m.recorded_at, m.positions_json, m.cash_json, m.fill_ids_json
+        FROM anchor_owner_cash_allocations a LEFT JOIN anchor_manual_adjustments m ON m.seq=a.manual_adjustment_seq''')
+    credits = []
+    for at, book, amount, recorded, positions, cash, fill_ids in rows:
+        stamp = timestamp(at)
+        if (book != 'CORE' or not cents(amount) or not recorded or stamp != timestamp(recorded)
+                or json.loads(positions) or json.loads(fill_ids) or json.loads(cash) != {book: amount}):
+            raise ValueError('invalid_owner_cash_assignment')
+        if since < stamp <= now:
+            credits.append((stamp, Decimal(amount)/100, Decimal(0), 'OWNER_ASSIGNMENT'))
+    return credits
 
 
 def debit_sale_credit(pending, amount, day, spent, authorization):
@@ -61,7 +78,8 @@ def rollforward(connection, opening, now, *, cash_events=None, regimes=None):
                                  quant_symbols={f[1] for f in fills if f[1] not in CORE}, tagged=True,
                                  opening_month=seed)
     sweeps = sweep_credits(connection)
-    credits = iter(sorted(flows + [(*item, 'SWEEP') for item in sweeps if base_time < item[0] <= now]))
+    credits = iter(sorted(flows + owner_cash_credits(connection, base_time, now)
+                          + [(*item, 'SWEEP') for item in sweeps if base_time < item[0] <= now]))
     core_dividend = Decimal(0)
     credit = next(credits, None)
     for fid, symbol, side, raw_plan, raw_qty, gross, fees, at, intent_id in fills:
