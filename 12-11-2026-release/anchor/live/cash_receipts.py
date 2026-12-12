@@ -51,10 +51,10 @@ def cash_history(db, account_hash, broker_events):
 
 def record_opening_month(db, account_hash, month, ordinary_cents, regime, evidence):
     """Record checked ordinary deposits through the opening cutoff, excluding the exception."""
-    from cash_flow import THRESHOLD
+    from cash_flow import CORE_REGIMES
     from paper_forward import cents
 
-    if regime not in THRESHOLD or not evidence:
+    if regime not in CORE_REGIMES or not evidence:
         raise ValueError('opening_month_evidence_required')
     row = (cents(ordinary_cents), regime)
     db.execute('''CREATE TABLE IF NOT EXISTS anchor_opening_month (

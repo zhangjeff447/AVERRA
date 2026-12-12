@@ -132,7 +132,7 @@ function drawRoutes(t){
   }
   const lab=(k,s,dy=-8,t=.5)=>{const r=R[k];if(!r)return;const p=at(r,t);text(s,p.x,p.y+dy,{col:C.dim,size:8,align:'center'})};
   const cf=((cap()||{}).rules||{}).core_first||{},th=cf[S.regime];
-  lab('split>CORE',`先补满 $${th??'300/350'}`,-9,.32);lab('split>QUANT','超出部分',0,.42);
+  lab('split>CORE',th == null ? 'Core budget not set' : `Core budget $${th}`,-9,.32);lab('split>QUANT','超出部分',0,.42);
   if(R['QUANT>CORE']){const p=at(R['QUANT>CORE'],.5);text(swOn?'量化闲钱 25% ≤$100 ↑':'偏多/强牛月才转 ↑',p.x-8,p.y,{col:C.dim,size:8,align:'right'})}
   const ql=(N.leaves||[]).find(l=>l.book==='QUANT'),cl=(N.leaves||[]).find(l=>l.book==='CORE');
   if(cl)text('每周两笔 15:55 · 只买不卖',cl.x-12,cl.y-12,{col:C.dim,size:8,align:'right'});

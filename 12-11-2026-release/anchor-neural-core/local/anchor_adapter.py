@@ -6,6 +6,8 @@ never writes. Each section fails on its own: a broken file shows as missing, not
 from collections import Counter, defaultdict
 from contextlib import closing
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
+import os
 import json
 from pathlib import Path
 import sqlite3
@@ -18,11 +20,22 @@ CODE = ROOT / 'work/quant-anchor-live-20261124'
 DEBATE = ROOT / 'production/etf-duo-reporter/state/debate'
 TAIL_BYTES = 3_000_000
 CORE_SYMBOLS = ('QQQ', 'VOO', 'SMH')
-# 分账规则，仅供页面显示。来源（只读核对，不导入交易代码）：
-# work/quant-anchor-live-20261124/cash_flow.py THRESHOLD —— 每月入金先满足核心（防守/恢复 $300，偏多/强牛 $350），超出部分进量化；
-# 分红回各自账本；quant-anchor-cutover-20261123/frozen/manager.py transfer_amount —— 偏多/强牛月，量化闲钱（扣 $300 储备）的 25%、最多 $100 转核心。
-RULES = dict(core_first={'DEFENSIVE': 300, 'RECOVERY': 300, 'RISK_ON': 350, 'STRONG_BULL': 350},
-             sweep=dict(states=['RISK_ON', 'STRONG_BULL'], share=0.25, cap=100, reserve=300), core_symbols=list(CORE_SYMBOLS))
+def monthly_core_budgets():
+    budgets = {}
+    for regime in ("DEFENSIVE", "RECOVERY", "RISK_ON", "STRONG_BULL"):
+        try:
+            value = Decimal(os.environ.get(f"ANCHOR_CORE_MONTHLY_{regime}", "NaN"))
+            if value.is_finite() and value >= 0 and value == value.quantize(Decimal("0.01")):
+                budgets[regime] = int(value * 100)
+        except InvalidOperation:
+            continue
+    return budgets
+
+
+CORE_BUDGET_CENTS = monthly_core_budgets()
+RULES = dict(core_first={regime: cents / 100 for regime, cents in CORE_BUDGET_CENTS.items()},
+             sweep=dict(states=['RISK_ON', 'STRONG_BULL'], share=0.25, cap=100, reserve=300),
+             core_symbols=list(CORE_SYMBOLS))
 
 
 def _json(path):
@@ -240,7 +253,10 @@ class AnchorReader:
             if month not in limit:
                 prior = [r for d, r in sorted(regimes.items()) if d < day]
                 state = prior[-1] if prior else out.get('regime')
-                limit[month] = RULES['core_first'].get(state, 300) * 100
+                limit[month] = CORE_BUDGET_CENTS.get(state)
+            if limit[month] is None:
+                add(at, kind='DEPOSIT', book='UNALLOCATED', cents=cents)
+                continue
             before = paid[month]
             paid[month] += cents
             quant = max(0, paid[month] - limit[month]) - max(0, before - limit[month])
