@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ANCHOR NEURAL CORE · LOCAL</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  --bg:#080407;--bg2:#0d070c;--panel:#0c060b;--line:#2a1824;--line2:#3a2232;
+  --txt:#d9c3d1;--dim:#7d6474;--mute:#4a3542;--hi:#f4e4ee;
+  --rose:#e7a9c9;--ok:#8fe3c0;--warn:#f0c27a;--bad:#ff6b8a;
+  --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--txt);font-family:var(--mono);font-size:10.5px;overflow:hidden;letter-spacing:.04em}
+#app{display:grid;height:100vh;grid-template-rows:54px 30px 30px 44px minmax(260px,1fr) 236px 34px 48px;grid-template-columns:1fr 360px 300px}
+.bar{grid-column:1/4;display:flex;align-items:center;padding:0 24px;border-bottom:1px solid var(--line);gap:16px}
+.logo{display:flex;align-items:center;gap:12px;color:var(--hi);font-size:13px;letter-spacing:.32em}
+.logo i{width:15px;height:15px;border:1px solid var(--rose);transform:rotate(45deg);display:grid;place-items:center}
+.logo i::after{content:"";width:5px;height:5px;background:var(--rose)}
+.slash{color:var(--mute)}.small{font-size:9px;letter-spacing:.24em;color:var(--dim)}
+.grow{flex:1}
+#clock{font-size:15px;color:var(--hi);letter-spacing:.12em;text-align:right;font-variant-numeric:tabular-nums}
+#clock small{display:block;font-size:8px;color:var(--mute);letter-spacing:.2em}
+.live{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--rose);margin-right:6px;box-shadow:0 0 8px var(--rose);animation:bl 1.6s infinite}
+@keyframes bl{50%{opacity:.25}}
+#notice{grid-column:1/4;display:flex;align-items:center;padding:0 24px;border-bottom:1px solid var(--line);color:var(--txt);font-size:10px;gap:10px}
+#mods{grid-column:1/4;display:flex;gap:8px;padding:7px 24px;border-bottom:1px solid var(--line)}
+.mod{flex:1;border:1px solid var(--line2);display:flex;align-items:center;justify-content:center;gap:7px;font-size:8.5px;letter-spacing:.18em;color:var(--dim);white-space:nowrap;position:relative;overflow:hidden}
+.mod b{color:var(--txt);font-weight:500}
+.mod i{width:4px;height:4px;border-radius:50%;background:var(--dim)}
+.mod.ok i{background:var(--ok);box-shadow:0 0 6px var(--ok)}.mod.bad i{background:var(--bad);box-shadow:0 0 6px var(--bad)}.mod.warn i{background:var(--warn)}
+.mod.bad{border-color:#5a2236}.mod.bad b{color:var(--bad)}
+.mod::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(231,169,201,.08),transparent);transform:translateX(-100%);animation:sw 5s infinite;animation-delay:var(--d)}
+@keyframes sw{60%,100%{transform:translateX(100%)}}
+#field{grid-row:5;grid-column:1;position:relative;background:var(--bg);border-right:1px solid var(--line);overflow:hidden}
+#core{position:absolute;inset:0;width:100%;height:100%}
+#hud{position:absolute;left:24px;top:14px;pointer-events:none;line-height:16px}
+#hud b{color:var(--hi);font-weight:500;font-size:10px;letter-spacing:.2em}
+#hudR{position:absolute;right:20px;top:14px;text-align:right;pointer-events:none;line-height:16px;font-size:9px;color:var(--txt)}
+.tag{position:absolute;border:1px solid var(--line2);background:rgba(12,6,11,.86);padding:7px 10px;min-width:150px;pointer-events:none;transform:translate(14px,-50%);white-space:nowrap;backdrop-filter:blur(2px)}
+.tag b{display:block;color:var(--hi);font-size:9.5px;letter-spacing:.18em;font-weight:500}
+.tag span{display:block;color:var(--dim);font-size:8.5px;margin-top:3px;letter-spacing:.08em}
+.tag.bad{border-color:#6b2740}.tag.bad span{color:var(--bad)}
+.tag.ok span{color:var(--ok)}
+.tag::before{content:"";position:absolute;left:-14px;top:50%;width:7px;height:7px;border:1px solid var(--rose);transform:translateY(-50%) rotate(45deg)}
+#decision{position:absolute;left:24px;bottom:16px;width:330px;border:1px solid var(--line2);border-left:2px solid var(--bad);background:rgba(12,6,11,.9);padding:12px 14px}
+#decision .h{display:flex;justify-content:space-between;font-size:8px;letter-spacing:.2em;color:var(--dim)}
+#decision .m{display:flex;align-items:center;gap:12px;margin:12px 0 8px}
+#decision .pill{border:1px solid var(--bad);color:var(--bad);font-size:9px;padding:2px 6px;letter-spacing:.16em}
+#decision .sym{font-size:26px;color:var(--hi);letter-spacing:.08em}
+#decision .r{font-size:9px;color:var(--txt);letter-spacing:.08em}
+#decision .f{display:flex;justify-content:space-between;margin-top:12px;font-size:8px;color:var(--mute);letter-spacing:.14em}
+aside{grid-row:5/7;grid-column:2;overflow:hidden;display:flex;flex-direction:column}
+.sec{border-bottom:1px solid var(--line);padding:12px 18px}
+.sec h4{display:flex;justify-content:space-between;font-size:8px;letter-spacing:.22em;color:var(--dim);font-weight:400;margin-bottom:10px}
+.sec h4 em{font-style:normal;color:var(--mute)}
+.kv{display:flex;justify-content:space-between;padding:3px 0;font-size:9.5px}
+.kv span{color:var(--dim)}.kv b{color:var(--txt);font-weight:400;font-variant-numeric:tabular-nums}
+.kv b.bad{color:var(--bad)}.kv b.ok{color:var(--ok)}.kv b.warn{color:var(--warn)}
+.big{border:1px solid var(--line2);border-left:2px solid var(--bad);padding:12px 14px;margin:4px 0 2px}
+.big .t{display:flex;justify-content:space-between;font-size:8px;letter-spacing:.2em;color:var(--dim)}
+.big .n{font-size:30px;color:var(--hi);margin:8px 0 2px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.big .n small{font-size:10px;color:var(--dim);margin-left:6px}
+.big .s{font-size:9px;color:var(--txt)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.grid2 div span{display:block;font-size:7.5px;letter-spacing:.18em;color:var(--mute)}
+.grid2 div b{font-size:15px;color:var(--hi);font-weight:400;font-variant-numeric:tabular-nums}
+.t5{display:grid;grid-template-columns:44px 1fr 58px 50px;align-items:center;gap:6px;padding:3px 0;font-size:9.5px}
+.t5 b{color:var(--hi);font-weight:500;letter-spacing:.08em}.t5 canvas{width:100%;height:16px}
+.t5 .v{text-align:right;font-variant-numeric:tabular-nums}
+.up{color:var(--ok)}.dn{color:var(--bad)}
+.cd{display:flex;justify-content:space-between;padding:3px 0;font-size:9.5px}.cd b{font-weight:400;color:var(--hi);font-variant-numeric:tabular-nums}
+#status{grid-row:7;grid-column:1/4;display:flex;align-items:center;gap:16px;padding:0 24px;border-top:1px solid var(--line);font-size:9px;color:var(--dim);overflow:hidden;white-space:nowrap}
+#status b{color:var(--txt);font-weight:400}
+#foot{grid-row:8;grid-column:1/4;display:flex;align-items:center;gap:20px;padding:0 24px;border-top:1px solid var(--line);font-size:8.5px;color:var(--mute);letter-spacing:.08em}
+#foot .src{line-height:13px}#foot .src b{color:var(--dim);font-weight:400}
+button,select{background:transparent;border:1px solid var(--line2);color:var(--txt);font-family:var(--mono);font-size:10px;padding:5px 10px;letter-spacing:.1em;cursor:pointer}
+button.on{border-color:var(--rose);color:var(--rose)}
+.priv{filter:blur(5px)}
+#flowband{grid-row:6;grid-column:1;position:relative;border-right:1px solid var(--line);border-top:1px solid var(--line);overflow:hidden;background:linear-gradient(180deg,#0b0509 0%,#080407 70%)}
+#flow{position:absolute;inset:0;width:100%;height:100%}
+#flowHead{position:absolute;left:24px;top:10px;pointer-events:none;display:flex;gap:14px;align-items:baseline;white-space:nowrap}
+#flowHead b{color:var(--hi);font-weight:500;font-size:10px;letter-spacing:.2em}
+#flowRule{position:absolute;left:24px;bottom:8px;right:260px;pointer-events:none;font-size:8.5px;color:var(--dim);letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#flowRule b{color:var(--txt);font-weight:400}
+#flowFeed{position:absolute;right:0;top:0;bottom:0;width:244px;border-left:1px solid var(--line);padding:10px 14px;background:rgba(10,5,9,.72)}
+#flowFeed h4{display:flex;justify-content:space-between;font-size:8px;letter-spacing:.22em;color:var(--dim);font-weight:400;margin-bottom:8px}
+#flowFeed h4 em{font-style:normal;color:var(--mute)}
+.fe{display:grid;grid-template-columns:40px 1fr auto;gap:6px;padding:2.5px 0;font-size:9px;align-items:center;opacity:.9}
+.fe .d{color:var(--mute);font-variant-numeric:tabular-nums}.fe .k{color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fe .a{color:var(--hi);font-variant-numeric:tabular-nums;text-align:right}
+.fe .sw{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.fe.new{animation:feIn 1.6s ease-out}
+@keyframes feIn{0%{background:rgba(242,212,155,.18)}100%{background:transparent}}
+#guard{grid-row:5/7;grid-column:3;border-left:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column}
+#gdSec{flex:0 0 auto}
+#newsSec{flex:1;min-height:0;display:flex;flex-direction:column;border-bottom:0;padding-bottom:6px}
+#newsList{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent;margin-right:-8px;padding-right:8px}
+.gp{color:var(--bad);font-size:9px;padding:3px 0 1px;line-height:13px}
+.gh{font-size:7.5px;letter-spacing:.2em;color:var(--mute);margin:10px 0 4px}
+.gl{display:grid;grid-template-columns:38px 1fr;gap:6px;font-size:9px;padding:2px 0}
+.gl span{color:var(--mute);font-variant-numeric:tabular-nums}.gl b{font-weight:400;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gl b.bad{color:var(--bad)}
+.nw{display:block;text-decoration:none;color:inherit;padding:6px 0 7px;border-bottom:1px solid #1a0f17}
+.nw:hover .ni{color:var(--hi)}
+.nh{display:flex;gap:6px;align-items:center;font-size:7.5px;letter-spacing:.1em;color:var(--mute);white-space:nowrap;overflow:hidden}
+.ns{color:var(--dim)}
+.ng{border:1px solid var(--line2);color:var(--rose);padding:0 4px;letter-spacing:.06em}
+.ni{font-size:9.5px;line-height:14px;color:var(--txt);margin-top:3px;letter-spacing:.02em}
+.nw.new{animation:feIn 2.4s ease-out}
+#helmHead{font-size:13px;color:var(--hi);letter-spacing:.12em;margin:2px 0 8px}
+#helmHead.bear{color:var(--bad)}#helmHead.bull{color:var(--ok)}
+.hl{font-size:9px;line-height:14px;color:var(--txt);padding:1px 0}.hl b{color:var(--dim);font-weight:400}
+.hl.w{color:var(--warn)}
+.nw.sys{border-left:2px solid var(--rose);padding-left:8px}
+.nsub{font-size:7.5px;letter-spacing:.18em;color:var(--dim);margin:12px 0 2px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.nsub.first{margin-top:0}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="bar">
+    <div class="logo"><i></i>ANCHOR NEURAL CORE</div><span class="slash">/</span><span class="small">LOCAL · READ ONLY</span>
+    <div class="grow"></div>
+    <span class="small">127.0.0.1 / PRIVATE OBSERVER</span>
+    <div id="clock">--:--:-- ET<small>本机时钟 · 美东</small></div>
+  </div>
+  <div class="bar" style="border-bottom:1px solid var(--line)">
+    <span class="small" style="color:var(--txt)">ANCHOR / PRODUCTION</span><span class="small" id="relTag">·</span>
+    <div class="grow"></div><span class="small"><span class="live" id="liveDot"></span><span id="linkState">CONNECTING</span> &nbsp;/&nbsp; <span id="snapAge">—</span></span>
+  </div>
+  <div id="notice">公开行情与实盘记录分开显示，仅供查看：不运行 Agent、不请求账户、不审批、不下单。实盘记录每 3 秒读取一次；记录本身只在 Agent 运行时更新，最近一次 <b id="snapDay" style="color:var(--hi);font-weight:400">—</b>。</div>
+  <div id="mods"></div>
+
+  <div id="field">
+    <canvas id="core"></canvas>
+    <div id="hud"><span class="small">LOCAL OBSERVATION FIELD / 01</span><br><b id="fiberCount">— FIBERS / REAL SOURCE · READ ONLY</b><br><span class="small" style="color:var(--bad);letter-spacing:.14em">纤维形态不代表计算活动 · 状态来自实盘记录</span></div>
+    <div id="hudR"></div>
+    <div id="tags"></div>
+    <div id="decision">
+      <div class="h"><span>最近一次量化循环 · 实盘记录</span><span id="decMode">LIVE RECORD</span></div>
+      <div class="m"><span class="pill" id="decPill">—</span><span class="sym">QUANT</span><span class="small" style="white-space:nowrap" id="decCount">—</span></div>
+      <div class="r" id="decStatus">—</div>
+      <div class="f"><span id="decTime">—</span><span id="decGate">—</span></div>
+    </div>
+  </div>
+
+  <div id="flowband">
+    <canvas id="flow"></canvas>
+    <div id="flowHead"><b>CAPITAL FLOW / 分账</b><span class="small">实盘记录 · 只读</span><span class="small" style="color:var(--mute);letter-spacing:.1em">细流 = 规则走向示意 · 大金点 + 金额 = 实盘记录回放</span></div>
+    <div id="flowRule">—</div>
+    <div id="flowFeed"><h4>最近流水 <em>journal · 只读</em></h4><div id="feed"></div></div>
+  </div>
+
+  <aside>
+<div id="tailResearch" class="sec" hidden aria-label="尾盘研究" style="line-height:1.6"></div>
+    <div class="sec"><h4>VERIFIED LOCAL RECORDS <em>CONNECTED</em></h4>
+      <div class="kv"><span>RUNTIME / SOURCE</span><b class="ok">PATH VERIFIED</b></div>
+      <div class="kv"><span>实盘版本</span><b id="rRel">—</b></div>
+      <div class="kv"><span>市场状态</span><b class="bad" id="rReg">—</b></div>
+      <div class="kv"><span>数据截至收盘</span><b id="rKnown">—</b></div>
+      <div class="kv"><span>恢复确认</span><b id="rRec">—</b></div>
+      <div class="kv"><span>回撤暂停</span><b class="ok" id="rPause">—</b></div>
+    </div>
+    <div class="sec">
+      <div class="big" id="bigCard"><div class="t"><span>VXN / 纳指波动 · 前一交易日</span><span id="bGate" style="color:var(--bad)">GATE ≥ 35</span></div>
+        <div class="n" id="bVXN">—<small>INDEX</small></div><div class="s" id="bSub">—</div></div>
+      <div class="kv" style="margin-top:8px"><span>QQQ · 公开报价</span><b id="qqq">—</b></div>
+    </div>
+    <div class="sec"><h4>MONTHLY TOP-5 <em id="t5m">—</em></h4><div id="t5"></div></div>
+    <div class="sec"><h4>QUANT SLEEVE <em>私有数值</em></h4>
+      <div class="grid2">
+        <div><span>NAV</span><b class="pv" id="gNav">—</b></div>
+        <div><span>现金占比</span><b>100%</b></div>
+        <div><span>波动目标</span><b>25%</b></div>
+        <div><span>单只上限</span><b>20%</b></div>
+      </div>
+    </div>
+    <div class="sec"><h4>FOUR-WAY DEBATE <em>只出报告</em></h4><div id="deb"></div></div>
+    <div class="sec" style="border-bottom:0;flex:1"><h4>NEXT <em>美东倒计时</em></h4><div id="next"></div></div>
+  </aside>
+
+  <div id="guard">
+    <div class="sec" id="helmSec"><h4>HELM · 总结论 <em id="helmDay">—</em></h4>
+      <div id="helmHead">—</div>
+      <div id="helmBody"></div>
+    </div>
+    <div class="sec" id="gdSec"><h4>GUARDIAN <em>蜘蛛 · 只读</em></h4>
+      <div class="kv"><span>最近巡检</span><b id="gdRun">—</b></div>
+      <div class="kv"><span>通过检查</span><b id="gdOk">—</b></div>
+      <div class="kv"><span>当前问题</span><b id="gdProb">—</b></div>
+      <div id="gdProbList"></div>
+      <div class="gh">蜘蛛刚去过 · 真实事件</div>
+      <div id="gdLog"></div>
+    </div>
+    <div class="sec" id="newsSec"><h4>NEWS / 有用新闻 <em id="newsSrc">—</em></h4><div id="newsList"></div></div>
+  </div>
+
+  <div id="status"></div>
+  <div id="foot">
+    <div class="src">数据来源<br><b>state/quant-anchor-live · session-frame / cycles / risk / journal（分账）</b> · 年度名单 · 报告辩论结果 — 只读，无账户交易接口 · <a href="/legacy" style="color:var(--dim)">旧版查看器</a></div>
+    <div class="grow"></div>
+    <button id="privBtn">显示私有数值</button>
+    <span id="fps">— FPS</span>
+    <span>画质</span><select id="q"><option value="Low">Low</option><option value="Balanced" selected>Balanced</option><option value="High">High</option></select>
+  </div>
+</div>
+
+<script src="/anchor-assets/app.js"></script>
+<script src="/anchor-assets/flow.js"></script>
+<script src="/anchor-assets/spider.js"></script>
+</body>
+</html>
